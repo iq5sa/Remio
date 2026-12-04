@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.scripts]
-remio = "jood_tv_remote:main"
+remio = "Remio:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

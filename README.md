@@ -25,7 +25,7 @@ Remio is a desktop control center for Android TVs. It uses Android Debug Bridge 
 ## Installation
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/remio.git
+git clone https://github.com/iq5sa/remio.git
 cd remio
 
 python3 -m venv .venv
@@ -50,7 +50,7 @@ remio
 You can also run the source script directly:
 
 ```bash
-python jood_tv_remote.py
+python Remio.py
 ```
 
 ## Connect a TV
@@ -70,7 +70,7 @@ ADB discovery is available from **Settings > Discover**.
 Run a syntax check:
 
 ```bash
-python -m compileall -q jood_tv_remote.py
+python -m compileall -q Remio.py
 ```
 
 Run tests, if present:
