@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Jood TV Remote — Android TV control center for macOS/Linux/Windows.
+"""Remio — Android TV control center for macOS/Linux/Windows.
 
 Requirements:
     pip install PySide6
@@ -27,8 +27,8 @@ from PySide6.QtWidgets import (
 )
 
 
-APP_ORG = "JoodTools"
-APP_NAME = "JoodTVRemote"
+APP_ORG = "Remio"
+APP_NAME = "Remio"
 
 
 class AdbError(RuntimeError):
@@ -116,7 +116,7 @@ class MainWindow(QMainWindow):
         self.current_device = ""
         self.device_info_labels = {}
         self.shortcuts = []
-        self.setWindowTitle("Jood TV Remote")
+        self.setWindowTitle("Remio")
         self.resize(980, 820)
         self.setMinimumSize(720, 700)
         self.build_ui()
@@ -136,7 +136,7 @@ class MainWindow(QMainWindow):
         # Compact application header. Connection management lives in Settings.
         header = QHBoxLayout()
         brand = QVBoxLayout()
-        title = QLabel("Jood TV Remote")
+        title = QLabel("Remio")
         title.setObjectName("title")
         subtitle = QLabel("Android TV control center")
         subtitle.setObjectName("subtitle")
@@ -247,7 +247,7 @@ class MainWindow(QMainWindow):
         """Create persistent settings controls; connection methods reuse these widgets."""
         self._settings_dialog = QDialog(self)
         dialog = self._settings_dialog
-        dialog.setWindowTitle("Jood TV Remote — Settings")
+        dialog.setWindowTitle("Remio — Settings")
         dialog.setMinimumWidth(430)
         dialog.setModal(False)
 
@@ -1061,7 +1061,7 @@ class MainWindow(QMainWindow):
 
     def show_error(self, message):
         self.feedback.setText("Error: " + message)
-        QMessageBox.warning(self, "Jood TV Remote", message)
+        QMessageBox.warning(self, "Remio", message)
 
 
 class QInputDialogCompat:

@@ -1,7 +1,7 @@
 [project]
-name = "jood-tv-remote"
+name = "remio"
 version = "0.1.0"
-description = "A desktop remote for Android TV devices"
+description = "Remio: a desktop remote for Android TV devices"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
@@ -9,7 +9,7 @@ dependencies = [
 ]
 
 [project.scripts]
-google-tv-remote = "jood_tv_remote:main"
+remio = "jood_tv_remote:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

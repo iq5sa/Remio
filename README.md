@@ -1,6 +1,6 @@
-# Jood TV Remote
+# Remio
 
-Jood TV Remote is a desktop control center for Android TVs. It uses Android Debug Bridge (ADB) over a local network to provide D-pad navigation, app shortcuts, volume and power controls, URL/file sharing, screenshots, and basic device information.
+Remio is a desktop control center for Android TVs. It uses Android Debug Bridge (ADB) over a local network to provide D-pad navigation, app shortcuts, volume and power controls, URL/file sharing, screenshots, and basic device information.
 
 ![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue)
 ![Python](https://img.shields.io/badge/python-3.10+-green)
@@ -25,8 +25,8 @@ Jood TV Remote is a desktop control center for Android TVs. It uses Android Debu
 ## Installation
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/Jood-tv-remote.git
-cd Jood-tv-remote
+git clone https://github.com/YOUR_USERNAME/remio.git
+cd remio
 
 python3 -m venv .venv
 source .venv/bin/activate
@@ -44,7 +44,7 @@ On Windows, activate the virtual environment with:
 ## Run
 
 ```bash
-google-tv-remote
+remio
 ```
 
 You can also run the source script directly:
@@ -88,6 +88,6 @@ python -m pytest
 
 ## Privacy
 
-Jood TV Remote performs ADB commands only against devices you connect. Connection names and addresses are stored locally using the operating system's Qt settings store.
+Remio performs ADB commands only against devices you connect. Connection names and addresses are stored locally using the operating system's Qt settings store.
 
 No cloud account or telemetry service is used.
