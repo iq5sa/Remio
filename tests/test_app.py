@@ -1,4 +1,4 @@
-from jood_tv_remote import APP_NAME, APP_ORG, AdbError
+from Remio import APP_NAME, APP_ORG, AdbError
 
 
 def test_application_identity():
