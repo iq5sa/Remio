@@ -10,7 +10,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QRunnable, QSettings, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtGui import QColor, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog,
     QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
@@ -28,6 +28,7 @@ APP_NAME = "JoodTVRemote"
 POLL_MS = 4000
 SUBTITLES = {".srt", ".ass", ".ssa", ".vtt", ".sub"}
 
+ASSETS = Path(core.__file__).resolve().with_name("assets")
 STYLE = """
 QWidget { color:#f5f5f7; font-size:13px; }
 QWidget#root, QDialog { background:#111214; }
@@ -1566,13 +1567,24 @@ def clear(layout):
             widget.deleteLater()
 
 
+def add_symbols(app):
+    """Many Linux systems have no font with the button symbols, so bring one. macOS has them all."""
+    number = QFontDatabase.addApplicationFont(str(ASSETS / "symbols.ttf"))
+    if number >= 0:
+        font = app.font()
+        font.setFamilies([font.family(), *QFontDatabase.applicationFontFamilies(number)])
+        app.setFont(font)
+
+
 def main():
     app = QApplication(sys.argv)
+    if sys.platform.startswith("linux"):
+        add_symbols(app)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(APP_ORG)
     app.setApplicationVersion(core.VERSION)
     app.setDesktopFileName("jood-tv-remote")
-    app.setWindowIcon(QIcon(str(Path(core.__file__).with_name("assets") / "icon.png")))
+    app.setWindowIcon(QIcon(str(ASSETS / "icon.png")))
     window = MainWindow()
     window.show()
     sys.exit(app.exec())

@@ -18,7 +18,9 @@ This project was first published as **Remio**.
 
 ## Requirements
 
-- macOS 12 or newer, or Linux: Ubuntu 22.04, Debian 12, Fedora 36 or newer. On ARM computers, Ubuntu 24.04, Debian 13 or Fedora 40 or newer
+- macOS 12 or newer, or Linux with a desktop:
+  - Intel/AMD: Ubuntu 22.04, Debian 12 or newer (glibc 2.35+). Tested on Ubuntu 22.04, Debian 12 and Fedora 45
+  - ARM: Ubuntu 24.04, Debian 13 or newer (glibc 2.39+). Tested on Ubuntu 24.04, Debian 13 and Fedora 45
 - ADB, from your package manager or [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
 - An Android TV with developer options and wireless debugging turned on
 - Optional: [VLC](https://www.videolan.org/vlc/) or [Just Player](https://github.com/moneytoo/Player) on the TV to play links, and [scrcpy](https://github.com/Genymobile/scrcpy) on the computer to mirror the screen

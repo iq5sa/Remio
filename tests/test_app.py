@@ -5,6 +5,7 @@ import pytest
 pytest.importorskip("PySide6.QtWidgets")
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QRawFont
 from PySide6.QtWidgets import QApplication
 
 import jood_tv_core as core
@@ -91,3 +92,15 @@ def test_play_all_survives_a_short_network_drop(sharing):
     assert window.until(lambda: "Playing 2 of 5" in window.feedback.text())
     window.connected("192.168.1.60:5555")  # Another TV
     assert not window.queue and not queue.active
+
+
+def test_every_button_symbol_is_in_the_bundled_font(window):
+    before = QApplication.font()
+    app.add_symbols(QApplication.instance())  # As on Linux
+    assert "Jood Symbols" in QApplication.font().families()
+    QApplication.setFont(before)
+    font = QRawFont(str(app.ASSETS / "symbols.ttf"), 16)
+    source = open(app.__file__, encoding="utf-8").read()
+    used = {character for character in source if ord(character) > 0x2100}
+    assert font.isValid() and used
+    assert not [f"{character} {ord(character):X}" for character in used if not font.supportsCharacter(ord(character))]

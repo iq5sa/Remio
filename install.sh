@@ -20,7 +20,7 @@ fi
 install -m 644 "$SRC"/jood_tv_{core,remote,share}.py "$APP/"
 install -m 644 "$SRC"/helper/{JoodMedia.java,joodmedia.jar} "$APP/helper/"
 install -m 755 "$SRC/helper/build.sh" "$APP/helper/"
-install -m 644 "$SRC/assets/icon.png" "$APP/assets/"
+install -m 644 "$SRC"/assets/{icon.png,symbols.ttf,symbols-LICENSE.txt} "$APP/assets/"
 install -m 755 "$SRC"/bin/{joodtv,tvvlc} "$BIN/"
 
 echo "Installed. Run: joodtv"

@@ -15,6 +15,7 @@ a = Analysis(
     [str(ROOT / "packaging" / "launcher.py")],
     pathex=[str(ROOT)],
     datas=[(str(ROOT / "helper" / "joodmedia.jar"), "helper"), (str(ROOT / "assets" / "icon.png"), "assets"),
+           (str(ROOT / "assets" / "symbols.ttf"), "assets"), (str(ROOT / "assets" / "symbols-LICENSE.txt"), "assets"),
            (str(ROOT / "packaging" / "THIRD_PARTY.txt"), ".")],
     hiddenimports=["jood_tv_core", "jood_tv_remote", "jood_tv_share"],
     excludes=["tkinter", "unittest", "pydoc", "PySide6.QtNetwork", "PySide6.QtOpenGL", "PySide6.QtSvg"],
@@ -28,7 +29,7 @@ def needed(entry):
         return False  # macOS: a link to a library that is left out
     return not (("/translations/" in path) or any(f"{part}." in path or f"{part[2:]}." in path for part in UNUSED)
                 or "/plugins/tls/" in path or "/plugins/networkinformation/" in path
-                or "libqsvg" in path or "libqpdf" in path)
+                or any(plugin in path for plugin in ("libqsvg", "libqpdf", "libqwebp", "libqtiff", "libqgtk3")))
 
 
 a.datas = [entry for entry in a.datas if needed(entry)]

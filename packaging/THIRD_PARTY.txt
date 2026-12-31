@@ -14,4 +14,7 @@ PyInstaller (the program that starts the app)
   GPL version 2 or later, with an exception that allows packaging any program:
   https://pyinstaller.org/en/stable/license.html
 
+Noto symbols (assets/symbols.ttf), The Noto Project Authors and Google LLC
+  Used under the SIL Open Font License 1.1, included as assets/symbols-LICENSE.txt
+
 adb, scrcpy, VLC and Just Player are not included. The app uses them when you install them.
