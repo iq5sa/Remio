@@ -48,8 +48,8 @@ Choose `x86_64` for Intel and AMD computers, or `aarch64` for ARM.
 
 ```bash
 sudo apt install adb
-tar xzf jood-tv-remote-1.0.0-linux-x86_64.tar.gz
-./jood-tv-remote-1.0.0-linux-x86_64/install.sh
+tar xzf jood-tv-remote-1.1.0-linux-x86_64.tar.gz
+./jood-tv-remote-1.1.0-linux-x86_64/install.sh
 ```
 
 This adds the app to your apps menu and the `joodtv` command to `~/.local/bin`, for your user only. To remove it, run `install.sh --uninstall`.
