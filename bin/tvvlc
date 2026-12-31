@@ -1,0 +1,83 @@
+#!/bin/zsh
+# tvvlc - play a link in VLC on the Android TV over adb
+
+# The TV that Jood TV Remote used last, unless TVVLC_DEVICE names another one
+CONFIG="${JOODTV_CONFIG:-$HOME/.config/jood-tv-remote/config.json}"
+TV="${TVVLC_DEVICE:-$(sed -n 's/.*"last_device": *"\([^"]*\)".*/\1/p' "$CONFIG" 2>/dev/null)}"
+PKG="org.videolan.vlc"
+LAST="$HOME/.local/state/tvvlc/last"   # last link and subtitle, for "tvvlc restart"
+SUBDIR="/sdcard/Download/tvvlc"        # where the subtitle goes on the TV
+
+usage() {
+    cat <<'HELP'
+Usage:
+  tvvlc '<link>' [subtitle]   Play a link from the beginning (keep the quotes)
+  tvvlc restart [subtitle]    Start the last link again from the beginning
+  tvvlc status                Show what VLC is doing
+  tvvlc stop                  Close VLC
+
+[subtitle] is a file on this Mac: .srt, .ass, .ssa, .vtt or .sub
+restart keeps the last subtitle unless you give a new one.
+
+Use another device:
+  TVVLC_DEVICE=192.168.1.50:5555 tvvlc status
+HELP
+}
+
+die() { print -u2 -- "tvvlc: $1"; exit 1; }
+
+connect() {
+    command -v adb >/dev/null || die "adb not found"
+    [[ -n "$TV" ]] || die "no TV yet. Connect one with: joodtv connect <IP>"
+    [[ "$(adb -s "$TV" get-state 2>/dev/null)" == device ]] && return
+    [[ "$TV" == *:* ]] && adb connect "$TV" >/dev/null 2>&1
+    [[ "$(adb -s "$TV" get-state 2>/dev/null)" == device ]] || die "can't reach $TV"
+}
+
+# play <link> [subtitle file on this Mac] [subtitle already on the TV]
+play() {
+    local url="$1" sub="$2" tvsub="$3" out extra=""
+    if [[ -n "$sub" ]]; then
+        [[ -f "$sub" ]] || die "no such subtitle file: $sub"
+        [[ "${sub:e:l}" == (srt|ass|ssa|vtt|sub) ]] || die "not a subtitle file: $sub"
+    fi
+    connect
+    # Copy the subtitle before closing VLC, so a failed copy leaves the video alone.
+    if [[ -n "$sub" ]]; then
+        tvsub="$SUBDIR/subtitle.${sub:e:l}"
+        out="$(adb -s "$TV" shell mkdir -p "$SUBDIR" 2>&1 && adb -s "$TV" push "$sub" "$tvsub" 2>&1)" ||
+            die "couldn't copy the subtitle to the TV:"$'\n'"$out"
+    fi
+    [[ -n "$tvsub" ]] && extra=" --es subtitles_location $tvsub"
+    # Single-quote the link for the TV's own shell, so & and ? survive.
+    local quoted="'${url//\'/'\\''}'"
+    out="$(adb -s "$TV" shell "am force-stop $PKG; sleep 1; am start -W -a android.intent.action.VIEW -d $quoted -t 'video/*' -p $PKG --ez from_start true$extra" 2>&1)"
+    if (( $? )) || [[ "$out" == *Error* || "$out" != *"Status: ok"* ]]; then
+        die "VLC didn't open the link:"$'\n'"$out"
+    fi
+    ( umask 077; mkdir -p "${LAST:h}" && print -rl -- "$url" "$tvsub" > "$LAST" )
+    echo "Opened in VLC on $TV${sub:+ with ${sub:t}}"
+}
+
+playback_status() {
+    local session focus state
+    connect
+    session="$(adb -s "$TV" shell dumpsys media_session)"
+    focus="$(adb -s "$TV" shell dumpsys window | grep -m1 mCurrentFocus)"
+    state="$(print -r -- "$session" | grep -A25 "package=$PKG" | sed -n 's/.*state=PlaybackState {state=\([^,]*\),.*/\1/p' | head -1)"
+    echo "Playback: ${state:-VLC is not running}"
+    echo "On screen: ${${focus##* u0 }%\}*}"
+}
+
+case "$1" in
+    http://*|https://*|rtsp://*|rtmp://*) play "$1" "$2" ;;
+    restart)
+        [[ -s "$LAST" ]] || die "no previous link yet"
+        last=("${(@f)$(<"$LAST")}")
+        play "$last[1]" "$2" "$last[2]"
+        ;;
+    status) playback_status ;;
+    stop)   connect; adb -s "$TV" shell am force-stop "$PKG" && echo "VLC closed" ;;
+    ""|help|-h|--help) usage ;;
+    *) print -u2 -- "tvvlc: not a link or command: $1"; usage >&2; exit 1 ;;
+esac
