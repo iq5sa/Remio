@@ -8,7 +8,7 @@ This project was first published as **Remio**.
 
 ## What it does
 
-- **Remote:** D-pad or touchpad, keyboard shortcuts, volume, power, sleep timer
+- **Remote:** D-pad or touchpad, number keys, keyboard shortcuts, volume, power, sleep timer, in a light or dark look
 - **Now playing:** see what is on, pause, and seek to an exact time
 - **Apps:** open, close, rename, mark favorites, and hide or show apps
 - **Type & Send:** type on the TV, search YouTube, open links, copy files, install APKs
@@ -48,8 +48,8 @@ Choose `x86_64` for Intel and AMD computers, or `aarch64` for ARM.
 
 ```bash
 sudo apt install adb
-tar xzf jood-tv-remote-1.0.0-linux-x86_64.tar.gz
-./jood-tv-remote-1.0.0-linux-x86_64/install.sh
+tar xzf jood-tv-remote-1.1.0-linux-x86_64.tar.gz
+./jood-tv-remote-1.1.0-linux-x86_64/install.sh
 ```
 
 This adds the app to your apps menu and the `joodtv` command to `~/.local/bin`, for your user only. To remove it, run `install.sh --uninstall`.

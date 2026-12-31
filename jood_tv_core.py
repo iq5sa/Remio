@@ -27,7 +27,7 @@ CONFIG_PATH = Path(os.environ.get(
 TIMER_FILE = "/data/local/tmp/joodtv_sleep"
 TIMER_MARK = "joodtv-sleep-timer"
 MEDIA_HELPER = Path(__file__).resolve().with_name("helper") / "joodmedia.jar"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 VLC = "org.videolan.vlc"
 JUST = "com.brouken.player"
 PLAYERS = {"vlc": "VLC", "just": "Just Player"}
@@ -49,6 +49,8 @@ KEYS = {
     "volup": 24, "voldown": 25, "mute": 164, "chup": 166, "chdown": 167,
     "power": 26, "sleep": 223, "wake": 224, "assistant": 219,
     "delete": 67, "subtitles": 175, "info": 165,
+    # Not plain digits, because "joodtv key 4" means key code 4.
+    **{f"num{digit}": 7 + digit for digit in range(10)},
 }
 
 APP_NAMES = {

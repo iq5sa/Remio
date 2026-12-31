@@ -9,18 +9,21 @@ import sys
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QRunnable, QSettings, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QColor, QFontDatabase, QIcon
+from PySide6.QtCore import QEvent, QObject, QPoint, QRunnable, QSettings, Qt, QThreadPool, QTimer, Signal
+from PySide6.QtGui import QFontDatabase, QIcon
 from PySide6.QtWidgets import (
-    QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog,
+    QAbstractItemView, QAbstractSpinBox, QApplication, QComboBox, QDialog,
     QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
-    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMessageBox, QPushButton,
-    QScrollArea, QSizePolicy, QSlider, QSpinBox, QStackedWidget, QStyle, QTabWidget, QToolTip,
-    QVBoxLayout, QWidget
+    QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QMenu, QMessageBox, QScrollArea,
+    QSizePolicy, QSlider, QStackedWidget, QStyle, QToolTip, QVBoxLayout, QWidget
 )
 
 import jood_tv_core as core
+import jood_tv_look as look
 from jood_tv_core import Config, PlayQueue, Tv, TvError, clock
+from jood_tv_look import (
+    Button, Cell, Cells, Check, Choice, IconButton, Key, Line, Number, NumberPad, Pill, RemoteArea, Ring, Strip, Touchpad
+)
 from jood_tv_share import Share, find_subtitle
 
 APP_ORG = "JoodTools"
@@ -29,61 +32,6 @@ POLL_MS = 4000
 SUBTITLES = {".srt", ".ass", ".ssa", ".vtt", ".sub"}
 
 ASSETS = Path(core.__file__).resolve().with_name("assets")
-STYLE = """
-QWidget { color:#f5f5f7; font-size:13px; }
-QWidget#root, QDialog { background:#111214; }
-QLabel#title { font-size:22px; font-weight:700; }
-QLabel#muted, QLabel#feedback { color:#a0a1a8; font-size:12px; }
-QLabel#feedback[error="true"] { color:#ff9b8f; }
-QLabel#section { font-weight:700; color:#c3cbdb; }
-QLabel#nowTitle { font-size:15px; font-weight:700; }
-QFrame#panel { background:#1b1c1f; border:1px solid #2d2e32; border-radius:16px; }
-QPushButton {
-    background:#303135; border:1px solid #414247; border-radius:12px;
-    padding:9px 13px; font-weight:600;
-}
-QPushButton:hover { background:#414247; border-color:#606168; }
-QPushButton:pressed { background:#55565d; }
-QPushButton:disabled { color:#6d6e75; background:#222326; border-color:#2d2e32; }
-QPushButton:checked { background:#3b3357; border-color:#7460a8; }
-QPushButton[kind="primary"] { background:#2470c6; border-color:#398de9; }
-QPushButton[kind="primary"]:hover { background:#398de9; }
-QPushButton[kind="round"] { border-radius:32px; font-size:22px; padding:0; }
-QPushButton[kind="ok"] { border-radius:38px; font-size:20px; padding:0; border:2px solid #7460a8; }
-QPushButton[kind="online"] { color:#8be3ae; background:#1d3028; border-color:#315641; }
-QPushButton[kind="offline"] { color:#ffb4a8; background:#35211f; border-color:#6b3a34; }
-QFrame#ring { background:#1e1f22; border:2px solid #4b4070; border-radius:135px; }
-QFrame#touch { background:#1e1f22; border:2px solid #4b4070; border-radius:24px; }
-QLineEdit, QComboBox, QSpinBox {
-    background:#252629; border:1px solid #393a3e; border-radius:10px; padding:9px 11px;
-    selection-background-color:#397edb;
-}
-QLineEdit:focus, QComboBox:focus, QSpinBox:focus { border-color:#398de9; }
-QComboBox QAbstractItemView, QListWidget {
-    background:#1b1c1f; border:1px solid #2d2e32; border-radius:12px; padding:4px;
-    selection-background-color:#2470c6; outline:0;
-}
-QListWidget::item { padding:9px; border-radius:8px; }
-QListWidget::item:selected { background:#2470c6; }
-QTabWidget::pane { border:1px solid #2d2e32; border-radius:14px; background:#151618; top:-1px; }
-QTabBar::tab {
-    background:#202123; color:#a7a8ad; padding:9px 16px; margin-right:3px;
-    border-top-left-radius:9px; border-top-right-radius:9px;
-}
-QTabBar::tab:selected { background:#34363b; color:#ffffff; }
-QScrollArea { background:transparent; border:0; }
-QWidget#tabPage { background:transparent; }
-QScrollBar:vertical { background:transparent; width:10px; margin:2px; }
-QScrollBar::handle:vertical { background:#4a4b52; border-radius:3px; min-height:30px; }
-QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background:none; height:0; }
-QSlider::groove:horizontal { height:6px; background:#393a3e; border-radius:3px; }
-QSlider::sub-page:horizontal { background:#398de9; border-radius:3px; }
-QSlider::sub-page:horizontal:disabled { background:#393a3e; }
-QSlider::handle:horizontal:disabled { background:#55565d; }
-QPushButton[kind="time"] { background:transparent; border:0; padding:4px 6px; min-width:52px; }
-QPushButton[kind="time"]:hover { background:#303135; }
-QSlider::handle:horizontal { width:18px; margin:-6px 0; background:#f5f5f7; border-radius:9px; }
-"""
 
 
 # ---------- Building blocks ----------
@@ -112,31 +60,7 @@ class Task(QRunnable):
             self.signals.done.emit(result)
 
 
-class Button(QPushButton):
-    def __init__(self, text, action, kind="", tip="", repeat=False, size=None):
-        super().__init__(text)
-        self.setCursor(Qt.PointingHandCursor)
-        self.setFocusPolicy(Qt.NoFocus)
-        if kind:
-            self.setProperty("kind", kind)
-        if tip:
-            self.setToolTip(tip)
-            self.setAccessibleName(tip)
-        if size:
-            self.setFixedSize(size, size)
-        if repeat:  # Hold the button to keep moving.
-            self.setAutoRepeat(True)
-            self.setAutoRepeatDelay(400)
-            self.setAutoRepeatInterval(160)
-        self.clicked.connect(lambda checked=False: action())
-
-    def set_kind(self, kind):
-        self.setProperty("kind", kind)
-        self.style().unpolish(self)
-        self.style().polish(self)
-
-
-class PlayerBox(QComboBox):
+class PlayerBox(Choice):
     """The "Play with" choice: VLC or Just Player."""
 
     def __init__(self, current, chosen):
@@ -188,43 +112,6 @@ class SeekBar(QSlider):
         event.ignore()  # Scrolling over the bar must not skip the video.
 
 
-class Touchpad(QFrame):
-    """Tap = OK, swipe = one step, long swipe = several steps, right-click = Back."""
-
-    def __init__(self, on_key):
-        super().__init__()
-        self.on_key = on_key
-        self.start = None
-        self.setObjectName("touch")
-        self.setCursor(Qt.PointingHandCursor)
-        self.setMinimumSize(300, 270)
-        hint = QLabel("Swipe to move · tap for OK\nRight-click for Back")
-        hint.setObjectName("muted")
-        hint.setAlignment(Qt.AlignCenter)
-        QVBoxLayout(self).addWidget(hint)
-
-    def mousePressEvent(self, event):
-        if event.button() == Qt.RightButton:
-            self.on_key("back")
-        elif event.button() == Qt.LeftButton:
-            self.start = event.position()
-
-    def mouseReleaseEvent(self, event):
-        if event.button() != Qt.LeftButton or self.start is None:
-            return
-        move = event.position() - self.start
-        self.start = None
-        distance = max(abs(move.x()), abs(move.y()))
-        if distance < 24:
-            self.on_key("ok")
-            return
-        if abs(move.x()) > abs(move.y()):
-            name = "right" if move.x() > 0 else "left"
-        else:
-            name = "down" if move.y() > 0 else "up"
-        self.on_key(name, min(4, 1 + int(distance // 130)))
-
-
 def section(text):
     label = QLabel(text)
     label.setObjectName("section")
@@ -258,6 +145,44 @@ def add_all(box, items):
             box.addLayout(item)
 
 
+def scrolling(*items, top=None):
+    """A page that scrolls when the window is too small for it, below cells that stay in place."""
+    inner = QWidget(objectName="page")
+    box = QVBoxLayout(inner)
+    box.setContentsMargins(12, 12, 12, 12)
+    box.setSpacing(12)
+    add_all(box, items)
+    box.addStretch()
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QFrame.NoFrame)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    area.setWidget(inner)
+    page = QWidget(objectName="page")
+    box = QVBoxLayout(page)
+    box.setContentsMargins(0, 0, 0, 0)
+    box.setSpacing(0)
+    if top:
+        box.addWidget(top)
+    box.addWidget(area, 1)
+    return page
+
+
+def listing(*items, cells):
+    """A page with a list that fills it, above cells that act on the selected line."""
+    page = QWidget(objectName="page")
+    outer = QVBoxLayout(page)
+    outer.setContentsMargins(0, 0, 0, 0)
+    outer.setSpacing(0)
+    box = QVBoxLayout()
+    box.setContentsMargins(12, 10, 12, 12)
+    box.setSpacing(10)
+    add_all(box, items)
+    outer.addLayout(box, 1)
+    outer.addWidget(Cells(cells, len(cells), below=False))
+    return page
+
+
 class SceneDialog(QDialog):
     """Create or edit a scene without touching any files."""
 
@@ -267,13 +192,14 @@ class SceneDialog(QDialog):
         self.setMinimumWidth(420)
         form = QFormLayout(self)
         form.setSpacing(11)
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)  # macOS keeps them narrow otherwise.
         self.name = QLineEdit(scene.get("name", ""))
         self.name.setPlaceholderText("Movie night")
-        self.off = QCheckBox("Pause and turn the TV off")
+        self.off = Check("Pause and turn the TV off")
         self.off.setChecked(bool(scene.get("off")))
-        self.wake = QCheckBox("Turn the TV on first")
+        self.wake = Check("Turn the TV on first")
         self.wake.setChecked(bool(scene.get("wake")))
-        self.app = QComboBox()
+        self.app = Choice()
         self.app.addItem("Don't change", "")
         packages = set(apps) | ({scene["app"]} if scene.get("app") else set())
         for package in sorted(packages, key=lambda p: app_name(p).lower()):
@@ -281,11 +207,11 @@ class SceneDialog(QDialog):
         self.app.setCurrentIndex(max(0, self.app.findData(scene.get("app", ""))))
         self.link = QLineEdit(scene.get("link", ""))
         self.link.setPlaceholderText("Optional, opens instead of the app")
-        self.volume = QSpinBox()
+        self.volume = Number()
         self.volume.setRange(-1, 100)
         self.volume.setSpecialValueText("Don't change")
         self.volume.setValue(-1 if scene.get("volume") is None else scene["volume"])
-        self.sleep = QSpinBox()
+        self.sleep = Number()
         self.sleep.setRange(0, 600)
         self.sleep.setSingleStep(15)
         self.sleep.setSuffix(" min")
@@ -302,6 +228,9 @@ class SceneDialog(QDialog):
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
         save = buttons.button(QDialogButtonBox.Save)
+        save.setProperty("kind", "primary")
+        save.style().unpolish(save)
+        save.style().polish(save)
         self.name.textChanged.connect(lambda text: save.setEnabled(bool(text.strip())))
         save.setEnabled(bool(self.name.text().strip()))
         self.off.toggled.connect(self._toggle)
@@ -360,10 +289,11 @@ class MainWindow(QMainWindow):
         self.import_old_settings()
 
         self.setWindowTitle("Jood TV Remote")
-        self.resize(860, 850)
-        self.setMinimumSize(780, 560)
+        screen = QApplication.primaryScreen()
+        self.resize(420, min(780, screen.availableGeometry().height() - 40) if screen else 780)
+        self.setMinimumSize(370, 715)
         self.setAcceptDrops(True)
-        self.setStyleSheet(STYLE)
+        self.set_look(self.config.data.get("look"), save=False)
         self.build()
         self.show_offline("Looking for your TV…")
         QApplication.instance().installEventFilter(self)
@@ -440,11 +370,28 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(900, self.poll)
 
     def say(self, text, error=False):
+        """Show a short message over the window for a few seconds."""
         self.feedback.setText(text)
-        if self.feedback.property("error") != error:
-            self.feedback.setProperty("error", error)
-            self.feedback.style().unpolish(self.feedback)
-            self.feedback.style().polish(self.feedback)
+        self.feedback.setProperty("error", error)
+        self.feedback.style().unpolish(self.feedback)
+        self.feedback.style().polish(self.feedback)
+        self.feedback.setVisible(bool(text))
+        self.place_feedback()
+        self.feedback_timer.start(9000 if error else 3500)
+
+    def place_feedback(self):
+        room = self.width() - 48
+        self.feedback.setFixedWidth(min(room, self.feedback.fontMetrics().horizontalAdvance(self.feedback.text()) + 42))
+        self.feedback.setFixedHeight(self.feedback.heightForWidth(self.feedback.width()))
+        self.feedback.move((self.width() - self.feedback.width()) // 2,
+                           self.now_playing.y() - self.feedback.height() - 10)
+        self.feedback.raise_()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.show_heading()
+        if self.feedback.isVisible():
+            QTimer.singleShot(0, self.place_feedback)  # Once the layout has settled
 
     def error(self, text):
         self.say(text, error=True)
@@ -454,158 +401,230 @@ class MainWindow(QMainWindow):
         root = QWidget(objectName="root")
         self.setCentralWidget(root)
         page = QVBoxLayout(root)
-        page.setContentsMargins(16, 14, 16, 12)
-        page.setSpacing(11)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.setSpacing(0)
 
-        self.device_button = Button("Connecting…", self.open_connection, "offline", "TV connection")
-        self.power_button = Button("⏻", self.toggle_power, tip="Turn the TV on or off")
-        page.addLayout(row(QLabel("Jood TV Remote", objectName="title"), None,
-                           self.device_button, self.power_button))
-        page.addWidget(self.build_now_playing())
+        self.back_button = IconButton("left", self.go_back, "Choose a TV", 38)
+        self.device_button = Button("", self.press_heading, "offline", "TV connection")
+        self.device_button.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.more_button = IconButton("dots", self.open_menu, "Apps, sharing and more", 38)
+        header = QHBoxLayout()
+        header.setContentsMargins(8, 6, 8, 6)
+        header.setSpacing(4)
+        header.addWidget(self.back_button)
+        header.addWidget(self.device_button, 1)
+        header.addWidget(self.more_button)
+        page.addLayout(header)
 
-        self.tabs = QTabWidget()
-        for title, builder in (("Remote", self.build_remote), ("Apps", self.build_apps),
-                               ("Type && Send", self.build_send), ("Share", self.build_share),
-                               ("Scenes", self.build_scenes),
-                               ("TV", self.build_device)):
-            area = QScrollArea()
-            area.setWidgetResizable(True)
-            area.setFrameShape(QFrame.NoFrame)
-            area.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-            area.viewport().setAutoFillBackground(False)
-            tab = builder()
-            tab.setObjectName("tabPage")
-            area.setWidget(tab)
-            self.tabs.addTab(area, title)
-        page.addWidget(self.tabs, 1)
+        self.pages = QStackedWidget()
+        self.page_names = []
+        for name, builder in (("remote", self.build_remote), ("extra", self.build_extra),
+                              ("apps", self.build_apps), ("send", self.build_send),
+                              ("share", self.build_share), ("scenes", self.build_scenes),
+                              ("device", self.build_device)):
+            self.page_names.append(name)
+            self.pages.addWidget(builder())
+        page.addWidget(self.pages, 1)
+        self.now_playing = self.build_now_playing()
+        page.addWidget(self.now_playing)
 
-        self.feedback = QLabel("", objectName="feedback")
+        self.feedback = QLabel("", root, objectName="toast")
         self.feedback.setWordWrap(True)
-        page.addWidget(self.feedback)
+        self.feedback.setAlignment(Qt.AlignCenter)
+        self.feedback.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.feedback.hide()
+        self.feedback_timer = QTimer(self, singleShot=True)
+        self.feedback_timer.timeout.connect(self.feedback.hide)
+
+    TITLES = {"extra": "Extra buttons", "apps": "Apps", "send": "Type & send", "share": "Share a folder",
+              "scenes": "Scenes", "device": "TV details"}
+
+    def page(self):
+        return self.page_names[self.pages.currentIndex()]
+
+    def go_to(self, name, field=None):
+        if QApplication.focusWidget():
+            QApplication.focusWidget().clearFocus()  # Text boxes of the page we leave must not keep the keyboard.
+        self.pages.setCurrentIndex(self.page_names.index(name))
+        self.back_button.setToolTip("Choose a TV" if name == "remote" else "Back to the remote")
+        self.back_button.setAccessibleName(self.back_button.toolTip())
+        self.show_heading()
+        if field:
+            field.setFocus()
+            field.selectAll()
+
+    def go_back(self):
+        if self.page() == "remote":
+            self.open_connection()
+        else:
+            self.go_to("remote")
+
+    def press_heading(self):
+        if self.page() == "remote":
+            self.open_connection()
+
+    def show_heading(self):
+        """The TV's name on the remote, the page's name elsewhere."""
+        name = self.page()
+        if name != "remote":
+            text, kind = self.TITLES[name], "heading"
+        elif self.tv:
+            text, kind = self.device_name(self.tv.serial), "online"
+        else:
+            text, kind = "Connecting…" if self.connecting else "Not connected", "offline"
+        self.device_button.set_kind(kind)
+        room = max(60, self.width() - 112)
+        self.device_button.setText(self.device_button.fontMetrics().elidedText(
+            text, Qt.ElideRight, room).replace("&", "&&"))
+
+    def open_menu(self):
+        menu = QMenu(self)
+        menu.setWindowFlags(menu.windowFlags() | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
+        menu.setAttribute(Qt.WA_TranslucentBackground)
+        for name, symbol in (("apps", "apps"), ("send", "keyboard"), ("share", "folder"),
+                             ("scenes", "scenes"), ("device", "info")):
+            menu.addAction(look.icon(symbol), self.TITLES[name].replace("&", "&&"), lambda n=name: self.go_to(n))
+        menu.addSeparator()
+        menu.addAction(look.icon("screen"), "Choose a TV…", self.open_connection)
+        dark = self.config.data.get("look") == "dark"
+        menu.addAction(look.icon("sun" if dark else "moon"), "Light look" if dark else "Dark look",
+                       lambda: self.set_look("light" if dark else "dark"))
+        corner = self.more_button.mapToGlobal(self.more_button.rect().bottomRight())
+        menu.popup(QPoint(corner.x() - menu.sizeHint().width(), corner.y() + 2))
+        return menu
+
+    def set_look(self, name, save=True):
+        self.setStyleSheet(look.use(name))
+        hints = QApplication.styleHints()
+        if hasattr(hints, "setColorScheme"):  # The title bar and the system's dialogs follow, from Qt 6.8 on.
+            hints.setColorScheme(Qt.ColorScheme.Dark if name == "dark" else Qt.ColorScheme.Light)
+        if save:
+            self.config.set("look", name)
+            self.show_apps()
 
     def build_now_playing(self):
-        self.now_title = QLabel("Nothing playing", objectName="nowTitle")
-        self.now_detail = QLabel("", objectName="muted")
-        for label in (self.now_title, self.now_detail):
-            label.setTextFormat(Qt.PlainText)
-            label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        words = QVBoxLayout()
-        words.setSpacing(2)
-        words.addWidget(self.now_title)
-        words.addWidget(self.now_detail)
-        self.play_button = Button("⏯", lambda: self.media("play-pause"), "primary", "Play / pause (Space)")
-        self.mute_button = Button("🔊", lambda: self.key("mute"), tip="Mute (M)")
-        self.volume = QSlider(Qt.Horizontal)
-        self.volume.setRange(0, 100)
-        self.volume.setMinimumWidth(130)
-        self.volume.setFocusPolicy(Qt.NoFocus)
-        self.volume.setAccessibleName("Volume")
-        self.volume.valueChanged.connect(self.volume_changed)
-        self.volume_label = QLabel("–")
-        self.volume_label.setMinimumWidth(26)
-        frame = panel()
-        box = QHBoxLayout()
-        box.setSpacing(9)
-        frame.layout().addLayout(box)
-        box.addLayout(words, 3)
-        for symbol, action, tip in (("⏮", "previous", "Previous"), ("◀◀", "rewind", "Back a few seconds")):
-            box.addWidget(Button(symbol, lambda a=action: self.media(a), tip=tip))
-        box.addWidget(self.play_button)
-        for symbol, action, tip in (("▶▶", "fast-forward", "Forward a few seconds"), ("⏭", "next", "Next")):
-            box.addWidget(Button(symbol, lambda a=action: self.media(a), tip=tip))
-        box.addSpacing(8)
-        box.addWidget(self.mute_button)
-        box.addWidget(self.volume, 2)
-        box.addWidget(self.volume_label)
+        self.now_title = Line("Nothing playing", objectName="nowTitle")
+        self.now_detail = Line("", objectName="muted")
+        self.play_button = IconButton("play", lambda: self.media("play-pause"), "Play / pause (Space)", 44, True)
+        frame = QFrame(objectName="bar")
+        box = QVBoxLayout(frame)
+        box.setContentsMargins(14, 9, 14, 9)
+        box.setSpacing(5)
+        controls = QHBoxLayout()  # From one edge of the window to the other
+        controls.setSpacing(0)
+        for button in (IconButton("previous", lambda: self.media("previous"), "Previous", 40),
+                       IconButton("rewind", lambda: self.media("rewind"), "Back a few seconds", 40),
+                       self.play_button,
+                       IconButton("forward", lambda: self.media("fast-forward"), "Forward a few seconds", 40),
+                       IconButton("next", lambda: self.media("next"), "Next", 40)):
+            if controls.count():
+                controls.addStretch(1)
+            controls.addWidget(button)
+        box.addLayout(controls)
 
         self.seek_bar = SeekBar()
         self.seek_bar.valueChanged.connect(self.preview_seek)
         self.seek_bar.chosen.connect(self.request_seek)
         self.position_button = Button("–:––", self.ask_seek, "time", "Go to an exact time")
         self.length_label = QLabel("–:––", objectName="muted")
-        self.length_label.setMinimumWidth(48)
         self.seek_buttons = [
-            Button("−30s", lambda: self.jump(-30), tip="Back 30 seconds (Shift+Left)"),
-            Button("+30s", lambda: self.jump(30), tip="Forward 30 seconds (Shift+Right)")]
-        frame.layout().addLayout(row(self.seek_buttons[0], self.position_button, self.seek_bar,
-                                     self.length_label, self.seek_buttons[1]))
+            Button("−30s", lambda: self.jump(-30), "small", "Back 30 seconds (Shift+Left)"),
+            Button("+30s", lambda: self.jump(30), "small", "Forward 30 seconds (Shift+Right)")]
+        self.seek_row = QWidget()
+        seek = row(self.seek_buttons[0], self.position_button, self.seek_bar, self.length_label, self.seek_buttons[1])
+        seek.setContentsMargins(0, 0, 0, 0)
+        seek.setSpacing(5)
+        self.seek_row.setLayout(seek)
+        box.addWidget(self.seek_row)
+        words = QVBoxLayout()
+        words.setSpacing(1)
+        words.addWidget(self.now_title)
+        words.addWidget(self.now_detail)
+        box.addLayout(words)
         self.show_seek(None)
         return frame
 
     def build_remote(self):
-        def round_button(symbol, name, tip, repeat=False, kind="round", size=64):
-            return Button(symbol, lambda: self.key(name), kind, tip, repeat, size)
+        self.power_button = Cell("power", "Power", self.toggle_power, "Turn the TV on or off", ink="power")
+        self.numbers_button = Cell("numbers", "Numbers", lambda: self.show_pad("numbers"),
+                                   "Number buttons, for channels")
+        self.numbers_button.setCheckable(True)
+        top = Cells([
+            self.power_button,
+            Cell("source", "Input source", lambda: self.key("source"), "Input source: HDMI, TV, AV"),
+            Cell("apps", "Apps", lambda: self.go_to("apps"), "Open, close and hide apps"),
+            Cell("menu", "Menu", lambda: self.key("menu")),
+            self.numbers_button,
+            Cell("back", "Back", lambda: self.key("back"), "Back (Esc)")], 3)
 
-        ring = QFrame(objectName="ring")
-        ring.setFixedSize(270, 270)
-        grid = QGridLayout(ring)
-        grid.setContentsMargins(20, 20, 20, 20)
-        for symbol, name, line, column in (("▲", "up", 0, 1), ("◀", "left", 1, 0),
-                                           ("▶", "right", 1, 2), ("▼", "down", 2, 1)):
-            grid.addWidget(round_button(symbol, name, name.capitalize() + " (hold to repeat)", True),
-                           line, column, Qt.AlignCenter)
-        grid.addWidget(round_button("OK", "ok", "OK (Enter)", kind="ok", size=76), 1, 1, Qt.AlignCenter)
-        ring_page = QWidget()
-        QHBoxLayout(ring_page).addWidget(ring, 0, Qt.AlignCenter)
-        self.pads = QStackedWidget()
-        self.pads.addWidget(ring_page)
-        self.pads.addWidget(Touchpad(self.key))
+        self.ring = Ring(self.key)
+        self.touchpad = Touchpad(self.key)
+        self.numbers = NumberPad(lambda digit: self.key("num" + digit))
+        self.channel_pill = Pill("Channel", ("up", lambda: self.key("chup"), "Channel up"),
+                                 ("down", lambda: self.key("chdown"), "Channel down"))
+        self.volume_pill = Pill("Volume", ("plus", lambda: self.key("volup"), "Volume up (+)"),
+                                ("minus", lambda: self.key("voldown"), "Volume down (−)"),
+                                on_wheel=lambda step: self.key("volup" if step > 0 else "voldown"))
+        self.mute_button = Key("mute", "Mute", lambda: self.key("mute"), "Mute (M)")
+        self.mute_button.setCheckable(True)
+        # The places come from the drawing in RemoteArea.SIZE.
+        area = RemoteArea()
+        area.add(self.ring, 107, 262, 292, 292)
+        area.add(self.touchpad, 133, 268, 240, 280)
+        area.add(self.numbers, 115, 262, 276, 292)
+        area.add(self.channel_pill, 36, 27, 97, 238)
+        area.add(self.volume_pill, 373, 27, 97, 238)
+        area.add(Key("home", "Home", lambda: self.key("home"), "Home (H)"), 196, 27, 115, 108)
+        area.add(Key("dots", "Extra buttons", lambda: self.go_to("extra")), 27, 498, 115, 108)
+        area.add(self.mute_button, 364, 498, 115, 108)
 
-        def column(*buttons):
-            box = QVBoxLayout()
-            box.setSpacing(12)
-            box.addStretch()
-            for button, caption in buttons:
-                text = QLabel(caption, objectName="muted")
-                text.setAlignment(Qt.AlignCenter)
-                box.addWidget(button, 0, Qt.AlignCenter)
-                box.addWidget(text)
-            box.addStretch()
-            return box
-
-        middle = QHBoxLayout()
-        middle.addLayout(column((round_button("↩", "back", "Back (Esc)"), "Back"),
-                                (round_button("⌂", "home", "Home (H)"), "Home"),
-                                (round_button("☰", "menu", "Menu"), "Menu")), 1)
-        middle.addWidget(self.pads, 2)
-        middle.addLayout(column((round_button("+", "chup", "Channel up", True), "Channel up"),
-                                (round_button("−", "chdown", "Channel down", True), "Channel down"),
-                                (round_button("⎘", "source", "Source: HDMI, TV, AV"), "Source")), 1)
-
-        self.touch_toggle = Button("Touchpad", self.toggle_pad, tip="Switch between buttons and touchpad")
-        self.touch_toggle.setCheckable(True)
-        self.touch_toggle.setChecked(bool(self.config.data.get("touchpad")))
-        self.toggle_pad(save=False)
-        extras = row(self.touch_toggle, None,
-                     Button("Type…", lambda: self.go_to(2, self.type_input), tip="Type on the TV (T)"),
-                     Button("Assistant", lambda: self.key("assistant")),
-                     Button("Subtitles", lambda: self.key("subtitles")),
-                     Button("Mirror TV", self.mirror))
-
-        self.favorites_box = QHBoxLayout()
-        self.favorites_box.setSpacing(8)
-        self.timer_label = QLabel("Sleep timer: off", objectName="section")
-        self.timer_cancel = Button("Cancel", self.cancel_timer)
-        self.timer_cancel.setEnabled(False)
-        timer = row(self.timer_label, None, *[
-            Button(f"{m} min", lambda m=m: self.start_timer(m)) for m in (15, 30, 60, 90)],
-            Button("Other…", self.ask_timer), self.timer_cancel)
-
-        page = QWidget()
+        self.favorites_box = Strip()
+        page = QWidget(objectName="page")
         box = QVBoxLayout(page)
-        box.setContentsMargins(16, 14, 16, 14)
-        box.setSpacing(12)
-        box.addLayout(self.favorites_box)
-        box.addLayout(middle, 1)
-        box.addLayout(extras)
-        box.addWidget(panel(timer))
-        hint = QLabel("Keyboard: arrows · Enter = OK · Esc = back · H = home · Space = play/pause · "
-                      "Shift + ← / → = 30 seconds · + / − = volume · M = mute · T = type", objectName="muted")
-        hint.setAlignment(Qt.AlignCenter)
-        hint.setWordWrap(True)
-        box.addWidget(hint)
+        box.setContentsMargins(0, 0, 0, 8)
+        box.setSpacing(6)
+        box.addWidget(top)
+        box.addWidget(area, 1)
+        strip = QHBoxLayout()
+        strip.setContentsMargins(12, 0, 12, 0)
+        strip.addWidget(self.favorites_box)
+        box.addLayout(strip)
         self.show_favorites()
         return page
+
+    def build_extra(self):
+        self.touch_toggle = Cell("touchpad", "Touchpad", lambda: self.show_pad("touch"),
+                                 "Switch between buttons and touchpad")
+        self.touch_toggle.setCheckable(True)
+        self.pad = "touch" if self.config.data.get("touchpad") else "ring"
+        self.show_pads()
+        cells = Cells([
+            Cell("keyboard", "Type…", lambda: self.go_to("send", self.type_input), "Type on the TV (T)"),
+            Cell("assistant", "Assistant", lambda: self.key("assistant")),
+            Cell("subtitles", "Subtitles", lambda: self.key("subtitles")),
+            self.touch_toggle,
+            Cell("screen", "Mirror TV", self.mirror, "Show the TV's screen on this computer"),
+            Cell("settings", "TV settings", self.open_settings)], 3)
+
+        self.volume = QSlider(Qt.Horizontal)
+        self.volume.setRange(0, 100)
+        self.volume.setFocusPolicy(Qt.NoFocus)
+        self.volume.setAccessibleName("Volume")
+        self.volume.valueChanged.connect(self.volume_changed)
+        self.volume_label = QLabel("–")
+        self.volume_label.setMinimumWidth(26)
+        self.volume_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.timer_label = QLabel("Sleep timer: off", objectName="section")
+        self.timer_cancel = Button("Cancel", self.cancel_timer, "small")
+        self.timer_cancel.setEnabled(False)
+        minutes = row(*[Button(f"{m} min", lambda m=m: self.start_timer(m), "small") for m in (15, 30, 60, 90)],
+                      Button("Other…", self.ask_timer, "small"), None)
+        hint = QLabel("<b>Keyboard</b><br>Arrows, Enter = OK, Esc = back, H = home<br>Space = play or pause, "
+                      "Shift + left or right = 30 seconds<br>+ and − = volume, M = mute, 0 to 9 = numbers, T = type",
+                      objectName="muted")
+        hint.setWordWrap(True)
+        return scrolling(panel(section("Volume"), row(self.volume, self.volume_label)),
+                         panel(row(self.timer_label, None, self.timer_cancel), minutes), hint, top=cells)
 
     def build_apps(self):
         self.app_search = QLineEdit(placeholderText="Search apps…", clearButtonEnabled=True)
@@ -616,56 +635,47 @@ class MainWindow(QMainWindow):
         self.app_list.itemActivated.connect(lambda item: self.open_app())
         self.app_list.itemDoubleClicked.connect(lambda item: self.open_app())
         self.app_list.currentItemChanged.connect(lambda *_: self.show_hide_button())
-        self.hide_button = Button("Hide", self.toggle_hidden)
-        self.hide_button.setMinimumWidth(74)
+        self.hide_button = Cell("eye-off", "Hide", self.toggle_hidden, height=60)
         self.show_hide_button()
-        page = QWidget()
-        box = QVBoxLayout(page)
-        box.setContentsMargins(16, 14, 16, 14)
-        box.setSpacing(10)
-        box.addLayout(row(self.app_search, Button("Reload", self.load_apps)))
-        box.addWidget(self.app_list, 1)
-        box.addLayout(row(Button("Open", self.open_app, "primary"), Button("Close app", self.close_app),
-                          self.hide_button, None, Button("★ Favorite", self.toggle_favorite, tip="Show on the Remote tab"),
-                          Button("Rename…", self.rename_app)))
-        return page
+        return listing(
+            row(self.app_search, IconButton("refresh", self.load_apps, "Look for new apps")), self.app_list,
+            cells=[Cell("open", "Open", self.open_app, "Open on the TV", 60),
+                   Cell("close", "Close", self.close_app, "Close this app on the TV", 60),
+                   self.hide_button,
+                   Cell("star", "Favorite", self.toggle_favorite, "Show below the remote", 60),
+                   Cell("pencil", "Rename", self.rename_app, "Give it another name in this app", 60)])
 
     def build_send(self):
-        self.type_input = QLineEdit(placeholderText="Text to type into the box selected on the TV…")
+        self.type_input = QLineEdit(placeholderText="Text for the box selected on the TV…")
         self.type_input.returnPressed.connect(lambda: self.type_text(True))
-        self.search_input = QLineEdit(placeholderText="Search YouTube, in any language…")
+        self.search_input = QLineEdit(placeholderText="Any language…")
         self.search_input.returnPressed.connect(self.youtube_search)
         self.link_input = QLineEdit(placeholderText="https://…", clearButtonEnabled=True)
         self.link_input.returnPressed.connect(self.open_link)
         self.subtitle_input = QLineEdit(placeholderText="Subtitle file (optional, needs VLC)",
                                         clearButtonEnabled=True)
-        page = QWidget()
-        box = QVBoxLayout(page)
-        box.setContentsMargins(16, 14, 16, 14)
-        box.setSpacing(12)
-        box.addWidget(panel(section("Type on the TV"), row(
-            self.type_input, Button("Type", lambda: self.type_text(False)),
-            Button("Type + Enter", lambda: self.type_text(True), "primary"),
-            Button("⌫", lambda: self.key("delete"), tip="Delete one character on the TV", repeat=True))))
-        box.addWidget(panel(section("Search YouTube"), row(
-            self.search_input, Button("Search", self.youtube_search, "primary"))))
-        box.addWidget(panel(
-            section("Open a link"),
-            row(self.link_input, Button("Paste", self.paste_link)),
-            row(self.subtitle_input, Button("Browse…", self.choose_subtitle)),
-            row(QLabel("Play with", objectName="muted"), self.player_box(), None,
-                Button("Open on TV", self.open_link, tip="Open in the TV's default app"),
-                Button("Play", self.play_link, "primary", "Play in the chosen player"))))
         drop = QLabel("Drop files anywhere on this window. Videos go to Movies, songs to Music, photos to "
                       "Pictures, and an APK is installed after you confirm.", objectName="muted")
         drop.setWordWrap(True)
-        box.addWidget(panel(section("Send files"), drop, row(Button("Choose files…", self.choose_files), None)))
-        box.addStretch()
-        return page
+        return scrolling(
+            panel(section("Type on the TV"),
+                  row(self.type_input, IconButton("erase", lambda: self.key("delete"),
+                                                  "Delete one character on the TV", repeat=True)),
+                  row(None, Button("Type", lambda: self.type_text(False)),
+                      Button("Type + Enter", lambda: self.type_text(True), "primary"))),
+            panel(section("Search YouTube"),
+                  row(self.search_input, Button("Search", self.youtube_search, "primary"))),
+            panel(section("Open a link"),
+                  row(self.link_input, Button("Paste", self.paste_link)),
+                  row(self.subtitle_input, Button("Browse…", self.choose_subtitle)),
+                  row(QLabel("Play with", objectName="muted"), self.player_box(), None,
+                      Button("Open", self.open_link, tip="Open in the TV's default app"),
+                      Button("Play", self.play_link, "primary", "Play in the chosen player"))),
+            panel(section("Send files"), drop, row(None, Button("Choose files…", self.choose_files))))
 
     def build_share(self):
         self.share_folder = QLineEdit(str(self.config.data.get("share_folder") or ""),
-                                      placeholderText="Folder with videos or music on this computer…")
+                                      placeholderText="Folder with videos or music…")
         self.share_folder.returnPressed.connect(self.start_share)
         self.share_button = Button("Start sharing", self.toggle_share, "primary")
         self.share_status = QLabel("Play videos from this computer on the TV without copying them. "
@@ -678,25 +688,19 @@ class MainWindow(QMainWindow):
         self.share_list.itemActivated.connect(lambda item: self.play_shared())
         self.share_list.itemDoubleClicked.connect(lambda item: self.play_shared())
         self.share_controls = [
-            Button("Play", self.play_shared, "primary", "Play the selected file in the chosen player"),
-            Button("Play all", self.play_all_shared, tip="Play the whole folder in order, in the chosen player"),
-            Button("Copy link", self.copy_shared, tip="Copy the link to the selected file"),
-            Button("Copy folder link", self.copy_folder_link,
-                   tip="A page with every file, for phones and computers on your network"),
-            Button("Refresh", self.list_shared, tip="Look for new files")]
-        page = QWidget()
-        box = QVBoxLayout(page)
-        box.setContentsMargins(16, 14, 16, 14)
-        box.setSpacing(10)
-        box.addWidget(panel(section("Share a folder"), row(
-            self.share_folder, Button("Choose…", self.choose_share), self.share_button), self.share_status))
-        box.addLayout(row(self.share_search, QLabel("Play with", objectName="muted"), self.player_box()))
-        box.addWidget(self.share_list, 1)
-        play, everything, copy, copy_all, refresh = self.share_controls
-        box.addLayout(row(play, everything, None, copy, copy_all, refresh))
+            Cell("play", "Play", self.play_shared, "Play the selected file in the chosen player", 60),
+            Cell("list", "Play all", self.play_all_shared, "Play the whole folder in order, in the chosen player", 60),
+            Cell("copy", "Copy link", self.copy_shared, "Copy the link to the selected file", 60),
+            Cell("link", "Folder link", self.copy_folder_link,
+                 "Copy the link to a page with every file, for phones and computers on your network", 60),
+            Cell("refresh", "Refresh", self.list_shared, "Look for new files", 60)]
         for button in self.share_controls:
             button.setEnabled(False)
-        return page
+        return listing(
+            panel(row(self.share_folder, IconButton("folder", self.choose_share, "Choose a folder")),
+                  self.share_status, row(None, self.share_button)),
+            row(self.share_search, QLabel("Play with", objectName="muted"), self.player_box()),
+            self.share_list, cells=self.share_controls)
 
     def build_scenes(self):
         self.scene_list = QVBoxLayout()
@@ -704,45 +708,40 @@ class MainWindow(QMainWindow):
         intro = QLabel("A scene does several things in one press. You can also run one from the "
                        "terminal, for example: joodtv scene movie", objectName="muted")
         intro.setWordWrap(True)
-        page = QWidget()
-        box = QVBoxLayout(page)
-        box.setContentsMargins(16, 14, 16, 14)
-        box.setSpacing(12)
-        box.addWidget(intro)
-        box.addLayout(self.scene_list)
-        box.addLayout(row(Button("Add scene…", lambda: self.edit_scene(None), "primary"), None))
-        box.addStretch()
         self.show_scenes()
-        return page
+        return scrolling(intro, self.scene_list,
+                         row(None, Button("Add scene…", lambda: self.edit_scene(None), "primary")))
 
     def build_device(self):
         self.info_labels = {}
         grid = QGridLayout()
-        grid.setSpacing(10)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(12)
+        grid.setColumnStretch(1, 1)
         for index, name in enumerate(("Model", "Android", "Screen", "Storage", "Memory", "On for", "IP address")):
-            value = QLabel("—", objectName="nowTitle")
+            value = QLabel("—")
             value.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            value.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+            value.setWordWrap(True)
             self.info_labels[name] = value
-            grid.addWidget(panel(QLabel(name, objectName="muted"), value), index // 2, index % 2)
-        page = QWidget()
-        box = QVBoxLayout(page)
-        box.setContentsMargins(16, 14, 16, 14)
-        box.setSpacing(12)
-        box.addLayout(grid)
-        box.addLayout(row(Button("Refresh", self.load_info), Button("Save screenshot", self.screenshot, "primary"),
-                          Button("Mirror TV", self.mirror), Button("Free memory", self.free_memory,
-                          tip="Close idle background apps. What is on screen keeps running."), None))
-        box.addLayout(row(Button("TV settings", lambda: self.act(
-            lambda tv: tv._start("am start -a android.settings.SETTINGS"), "Opened the TV's settings")),
-            Button("Restart TV…", self.reboot), None))
-        box.addStretch()
-        return page
+            grid.addWidget(QLabel(name, objectName="muted"), index, 0)
+            grid.addWidget(value, index, 1)
+        cells = Cells([
+            Cell("camera", "Screenshot", self.screenshot, "Save a picture of the TV's screen"),
+            Cell("screen", "Mirror TV", self.mirror, "Show the TV's screen on this computer"),
+            Cell("memory", "Free memory", self.free_memory,
+                 "Close idle background apps. What is on screen keeps running."),
+            Cell("settings", "TV settings", self.open_settings),
+            Cell("refresh", "Refresh", self.load_info, "Read the details again"),
+            Cell("restart", "Restart TV", self.reboot, "Restart the TV, after you confirm")], 3)
+        return scrolling(panel(grid), top=cells)
 
     # ----- Connection -----
     def auto_connect(self):
         if self.connecting or time.time() < self.next_try:
             return
         self.connecting = True
+        self.show_heading()
 
         def failed(text):
             self.connecting = False
@@ -771,8 +770,7 @@ class MainWindow(QMainWindow):
             self.apps, self.hidden = {}, {}
         if self.config["last_device"] != serial:
             self.config.set("last_device", serial)
-        self.device_button.setText("●  " + self.device_name(serial))
-        self.device_button.set_kind("online")
+        self.show_heading()
         self.say("Connected")
         self.poll()
         self.load_apps()
@@ -781,10 +779,10 @@ class MainWindow(QMainWindow):
     def show_offline(self, reason):
         self.tv = None
         self.state = None
-        self.device_button.setText("●  Not connected")
-        self.device_button.set_kind("offline")
+        self.show_heading()
         self.now_title.setText("Not connected")
-        self.now_detail.setText("")
+        self.now_detail.setText(reason)
+        self.volume_pill.set_value("")
         self.show_seek(None)
         self.say(reason)
 
@@ -839,7 +837,7 @@ class MainWindow(QMainWindow):
                 self.config.set("devices", others + [{"name": name.strip() or target, "address": target}])
                 fill()
                 if self.tv and self.tv.serial == target:
-                    self.device_button.setText("●  " + self.device_name(target))
+                    self.show_heading()
 
         def forget():
             item = choices.currentItem()
@@ -896,7 +894,9 @@ class MainWindow(QMainWindow):
             self.volume.setValue(state["volume"])
             self.volume.blockSignals(False)
             self.volume_label.setText(str(state["volume"]))
-        self.mute_button.setText("🔇" if state["muted"] else "🔊")
+            self.volume_pill.set_value(str(state["volume"]))
+        self.mute_button.setChecked(bool(state["muted"]))
+        self.mute_button.setText("Muted" if state["muted"] else "Mute")
         self.show_times()
 
     def show_times(self):
@@ -908,7 +908,7 @@ class MainWindow(QMainWindow):
         name = self.config.app_name(app) if app else self.state["window"]
         if not self.state["awake"]:
             self.now_title.setText("The TV is asleep")
-            self.now_detail.setText("Press ⏻ to wake it")
+            self.now_detail.setText("Press Power to wake it")
         elif media:
             playing = media["state"] == "PLAYING"
             source = self.config.app_name(media["package"])
@@ -921,7 +921,7 @@ class MainWindow(QMainWindow):
             self.now_title.setText(name or "TV is on")
             self.now_detail.setText("Nothing playing")
         self.show_seek(media, passed)
-        self.play_button.setText("⏸" if media and media["state"] == "PLAYING" else "▶")
+        self.play_button.set_icon("pause" if media and media["state"] == "PLAYING" else "play")
         left = self.state["timer"]
         running = left is not None and left - passed > 0
         self.timer_label.setText(f"TV turns off in {clock(left - passed)}" if running else "Sleep timer: off")
@@ -948,6 +948,7 @@ class MainWindow(QMainWindow):
 
     def show_seek(self, media, passed=0):
         ready = bool(media and self.length)
+        self.seek_row.setVisible(ready)
         self.seek_bar.setEnabled(ready)
         self.position_button.setEnabled(ready)
         for button in self.seek_buttons:
@@ -1033,13 +1034,23 @@ class MainWindow(QMainWindow):
         self.key("wake" if asleep else "sleep")
         self.say("Waking the TV" if asleep else "Turning the TV off")
 
-    def toggle_pad(self, save=True):
-        self.pads.setCurrentIndex(1 if self.touch_toggle.isChecked() else 0)
-        if save:
-            self.config.set("touchpad", self.touch_toggle.isChecked())
+    def show_pad(self, name):
+        """Put the touchpad or the numbers in the place of the ring. The same button brings the ring back."""
+        self.pad = "ring" if self.pad == name else name
+        self.show_pads()
+        if name == "touch":
+            self.config.set("touchpad", self.pad == "touch")
+            self.go_to("remote")
+
+    def show_pads(self):
+        for name, widget in (("ring", self.ring), ("touch", self.touchpad), ("numbers", self.numbers)):
+            widget.setVisible(name == self.pad)
+        self.touch_toggle.setChecked(self.pad == "touch")
+        self.numbers_button.setChecked(self.pad == "numbers")
 
     def volume_changed(self, value):
         self.volume_label.setText(str(value))
+        self.volume_pill.set_value(str(value))
         self.volume_hold = time.time() + 2.5
         self.volume_timer.start()
 
@@ -1061,11 +1072,8 @@ class MainWindow(QMainWindow):
     def mirror(self):
         self.act(lambda tv: tv.mirror(), "Opening the TV in a window…")
 
-    def go_to(self, tab, field=None):
-        self.tabs.setCurrentIndex(tab)
-        if field:
-            field.setFocus()
-            field.selectAll()
+    def open_settings(self):
+        self.act(lambda tv: tv._start("am start -a android.settings.SETTINGS"), "Opened the TV's settings")
 
     # ----- Apps -----
     def load_apps(self):
@@ -1083,17 +1091,11 @@ class MainWindow(QMainWindow):
         return saved
 
     def show_favorites(self):
-        clear(self.favorites_box)
-        installed = [p for p in self.favorites() if p in self.apps]
-        for package in installed[:7]:
-            tile = Button(self.config.app_name(package), lambda p=package: self.launch(p),
-                          tip=f"Open {self.config.app_name(package)}")
-            tile.setMinimumHeight(46)
-            self.favorites_box.addWidget(tile, 1)
-        if not installed:
-            self.favorites_box.addWidget(QLabel(
-                "Favorite apps appear here. Add them in the Apps tab." if self.apps else
-                "Your favorite apps appear here once the TV is connected.", objectName="muted"))
+        buttons = []
+        for package in [p for p in self.favorites() if p in self.apps]:
+            name = self.config.app_name(package)
+            buttons.append(Button(name.replace("&", "&&"), lambda p=package: self.launch(p), "small", f"Open {name}"))
+        self.favorites_box.fill(buttons)
 
     def show_apps(self):
         selected = self.selected_app()
@@ -1110,7 +1112,7 @@ class MainWindow(QMainWindow):
             item = QListWidgetItem(self.config.app_name(package) + "   · hidden")
             item.setData(Qt.UserRole, package)
             item.setToolTip(package)
-            item.setForeground(QColor("#7d828c"))
+            item.setForeground(look.color("muted"))
             self.app_list.addItem(item)
             if package == selected:
                 self.app_list.setCurrentItem(item)
@@ -1120,6 +1122,7 @@ class MainWindow(QMainWindow):
     def show_hide_button(self):
         hidden = self.selected_app() in self.hidden
         self.hide_button.setText("Show" if hidden else "Hide")
+        self.hide_button.set_icon("eye" if hidden else "eye-off")
         self.hide_button.setToolTip("Bring this app back" if hidden else
                                     "Remove this app from the TV's home screen. It keeps its data and sign-in.")
 
@@ -1417,14 +1420,14 @@ class MainWindow(QMainWindow):
         event.acceptProposedAction()
         if folders:
             self.share_folder.setText(folders[0])
-            self.go_to(3)
+            self.go_to("share")
             self.start_share()
         elif links:
             self.link_input.setText(links[0])
-            self.go_to(2)
+            self.go_to("send")
         elif len(files) == 1 and Path(files[0]).suffix.lower() in SUBTITLES:
             self.subtitle_input.setText(files[0])
-            self.go_to(2)
+            self.go_to("send")
             self.say("Subtitle ready. Add the video link, then press Play.")
         elif files:
             self.send_files(files)
@@ -1436,13 +1439,17 @@ class MainWindow(QMainWindow):
         clear(self.scene_list)
         for index, scene in enumerate(self.config["scenes"]):
             words = QVBoxLayout()
+            words.setSpacing(2)
+            summary = QLabel(self.scene_summary(scene), objectName="muted")
+            summary.setWordWrap(True)
             words.addWidget(QLabel(scene["name"], objectName="nowTitle"))
-            words.addWidget(QLabel(self.scene_summary(scene), objectName="muted"))
+            words.addWidget(summary)
             frame = panel(horizontal=True)
+            frame.layout().setSpacing(4)
             frame.layout().addLayout(words, 1)
-            for button in (Button("Edit…", lambda i=index: self.edit_scene(i)),
-                           Button("Delete", lambda i=index: self.delete_scene(i)),
-                           Button("Run", lambda s=scene: self.run_scene(s), "primary")):
+            for button in (IconButton("pencil", lambda i=index: self.edit_scene(i), "Edit this scene", 32),
+                           IconButton("trash", lambda i=index: self.delete_scene(i), "Delete this scene", 32),
+                           IconButton("play", lambda s=scene: self.run_scene(s), "Run this scene", 36, True)):
                 frame.layout().addWidget(button)
             self.scene_list.addWidget(frame)
 
@@ -1512,6 +1519,7 @@ class MainWindow(QMainWindow):
         Qt.Key_Return: "ok", Qt.Key_Enter: "ok", Qt.Key_Escape: "back", Qt.Key_Backspace: "back",
         Qt.Key_H: "home", Qt.Key_Space: "play", Qt.Key_M: "mute",
         Qt.Key_Plus: "volup", Qt.Key_Equal: "volup", Qt.Key_Minus: "voldown",
+        **{getattr(Qt, f"Key_{digit}"): f"num{digit}" for digit in range(10)},
     }
 
     def eventFilter(self, target, event):
@@ -1528,7 +1536,10 @@ class MainWindow(QMainWindow):
                     self.jump(-30 if event.key() == Qt.Key_Left else 30)
                     return True
                 if event.key() == Qt.Key_T:
-                    self.go_to(2, self.type_input)
+                    self.go_to("send", self.type_input)
+                    return True
+                if event.key() == Qt.Key_Escape and self.page() != "remote":
+                    self.go_to("remote")
                     return True
                 name = self.KEYBOARD.get(event.key())
                 if name:

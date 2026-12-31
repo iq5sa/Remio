@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.1.0
+
+A new design, like a remote on a phone.
+
+- The remote is one narrow window with large keys, a ring, and tall channel and volume keys
+- The player controls fill the width of the window, with the title below them
+- Apps, typing, sharing, scenes and TV details open from the ⋯ menu. The arrow or Esc goes back to the remote
+- New: number keys for channels, on screen and on the keyboard
+- New: a light look and a dark look
+- The volume can be changed by scrolling over its key
+
 ## 1.0.0
 
 The first release of Jood TV Remote. Earlier code was published as Remio.

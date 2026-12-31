@@ -17,7 +17,7 @@ if ! "$APP/venv/bin/python" -c 'import PySide6.QtWidgets' 2>/dev/null; then
     "$APP/venv/bin/python" -m pip install --quiet -r "$SRC/requirements.txt"
 fi
 
-install -m 644 "$SRC"/jood_tv_{core,remote,share}.py "$APP/"
+install -m 644 "$SRC"/jood_tv_{core,look,remote,share}.py "$APP/"
 install -m 644 "$SRC"/helper/{JoodMedia.java,joodmedia.jar} "$APP/helper/"
 install -m 755 "$SRC/helper/build.sh" "$APP/helper/"
 install -m 644 "$SRC"/assets/{icon.png,symbols.ttf,symbols-LICENSE.txt} "$APP/assets/"

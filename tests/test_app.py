@@ -4,11 +4,13 @@ import pytest
 
 pytest.importorskip("PySide6.QtWidgets")
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QRawFont
-from PySide6.QtWidgets import QApplication
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QPushButton
 
 import jood_tv_core as core
+import jood_tv_look as look
 import jood_tv_remote as app
 from conftest import PretendTv
 
@@ -100,7 +102,121 @@ def test_every_button_symbol_is_in_the_bundled_font(window):
     assert "Jood Symbols" in QApplication.font().families()
     QApplication.setFont(before)
     font = QRawFont(str(app.ASSETS / "symbols.ttf"), 16)
-    source = open(app.__file__, encoding="utf-8").read()
+    source = "".join(open(module.__file__, encoding="utf-8").read() for module in (app, look))
     used = {character for character in source if ord(character) > 0x2100}
     assert font.isValid() and used
     assert not [f"{character} {ord(character):X}" for character in used if not font.supportsCharacter(ord(character))]
+
+
+def keys(window):
+    sent = [command[4:] for command in window.tv.commands if command.startswith("KEY ")]
+    window.tv.commands.clear()
+    return sent
+
+
+def button(window, tip):
+    return next(b for b in window.findChildren(QPushButton) if b.toolTip().startswith(tip))
+
+
+def test_every_key_of_the_remote(window):
+    keys(window)
+    for tip, key in (("Input source", "source"), ("Menu", "menu"), ("Back (Esc)", "back"), ("Home", "home"),
+                     ("Channel up", "chup"), ("Channel down", "chdown"), ("Volume up", "volup"),
+                     ("Volume down", "voldown"), ("Mute", "mute"), ("Turn the TV on or off", "sleep")):
+        found = button(window, tip)
+        assert found.isVisible(), tip
+        QTest.mouseClick(found, Qt.LeftButton)
+        assert keys(window) == [key], tip
+
+
+def test_the_ring_knows_where_it_was_clicked(window):
+    """Real clicks at places in the window, so the parts must not cover each other or the keys around them."""
+    ring, side = window.ring, window.ring.width()
+    keys(window)
+    for x, y, key in ((.5, .5, "ok"), (.5, .15, "up"), (.5, .85, "down"), (.15, .5, "left"), (.85, .5, "right"),
+                      (.38, .17, "up"), (.17, .38, "left"), (.5, .33, "ok")):
+        point = QPoint(int(side * x), int(side * y))
+        target = window.childAt(ring.mapTo(window, point))
+        QTest.mouseClick(target, Qt.LeftButton, pos=target.mapFrom(ring, point))
+        assert keys(window) == [key], (x, y)
+    for tip in ("Extra buttons", "Mute", "Channel down", "Volume down"):
+        found = button(window, tip)
+        assert window.childAt(found.mapTo(window, found.rect().center())) is found, tip
+
+
+def test_numbers_and_touchpad_take_the_place_of_the_ring(window):
+    window.numbers_button.click()
+    assert window.numbers.isVisible() and not window.ring.isVisible()
+    keys(window)
+    for key in window.numbers.keys:
+        key.click()
+    assert keys(window) == [f"num{digit}" for digit in "1234567890"]
+    assert [core.KEYS[f"num{digit}"] for digit in range(10)] == list(range(7, 17))  # Android's own codes
+    assert "4" not in core.KEYS  # "joodtv key 4" still means key code 4, which is Back.
+    window.numbers_button.click()
+    assert window.ring.isVisible()
+    window.go_to("extra")
+    window.touch_toggle.click()
+    assert window.page() == "remote" and window.touchpad.isVisible() and window.config.data["touchpad"]
+    window.show_pad("touch")
+    assert window.ring.isVisible() and not window.config.data["touchpad"]
+
+
+def test_going_to_a_page_and_back(window):
+    assert window.device_button.text() == "192.168.1.50:5555"
+    menu = window.open_menu()
+    names = [action.text() for action in menu.actions() if action.text()]
+    assert names == ["Apps", "Type && send", "Share a folder", "Scenes", "TV details", "Choose a TV…", "Dark look"]
+    menu.actions()[0].trigger()
+    menu.close()
+    assert window.page() == "apps" and window.device_button.text() == "Apps"
+    window.back_button.click()
+    assert window.page() == "remote"
+
+
+def test_keyboard(window, monkeypatch):
+    monkeypatch.setattr(QApplication, "activeWindow", staticmethod(lambda: window))
+    keys(window)
+    for key in (Qt.Key_Up, Qt.Key_Return, Qt.Key_7, Qt.Key_Escape):
+        QTest.keyClick(window, key)
+    assert keys(window) == ["up", "ok", "num7", "back"]
+    window.go_to("scenes")
+    QTest.keyClick(window, Qt.Key_Escape)  # Leaves the page first, so the TV doesn't go back too.
+    assert window.page() == "remote" and not keys(window)
+
+
+def test_look_is_remembered(window):
+    assert look.color("bg").name() == look.LOOKS["light"]["bg"]
+    window.set_look("dark")
+    assert look.color("bg").name() == look.LOOKS["dark"]["bg"] and core.Config(window.config.path).data["look"] == "dark"
+    window.set_look("light")
+    assert set(look.LOOKS["light"]) == set(look.LOOKS["dark"])
+
+
+def test_every_icon_can_be_drawn():
+    for name, parts in look.ICONS.items():
+        for _, text in parts:
+            box = look._path(text).boundingRect()
+            assert not box.isEmpty() or name == "minus", name
+            assert box.left() >= 1 and box.top() >= 1 and box.right() <= 23 and box.bottom() <= 23, name
+
+
+def test_player_bar_is_full_width_with_the_title_below(window):
+    bar = window.now_playing
+    places = [button(window, tip).mapTo(bar, QPoint(0, 0)).x() + button(window, tip).width() / 2
+              for tip in ("Previous", "Back a few", "Play / pause", "Forward a few", "Next")]
+    steps = [b - a for a, b in zip(places, places[1:])]
+    assert max(steps) - min(steps) <= 3 and places[-1] - places[0] > 0.8 * bar.width()
+    assert window.now_title.y() > window.play_button.y() + window.play_button.height() - 1
+    window.now_title.setText("A very long title " * 12)
+    assert window.now_title.text().endswith("…") and window.now_title.toolTip().startswith("A very long title A very")
+    window.now_title.setText("Short")
+    assert window.now_title.text() == "Short" and not window.now_title.toolTip()
+
+
+def test_nothing_overlaps_in_the_smallest_window(window):
+    window.resize(window.minimumSize())
+    window.seek_row.show()  # The bar is at its tallest while something plays.
+    window.until(lambda: False, 0.1)
+    keys_end = max(b.mapTo(window, b.rect().bottomLeft()).y() for b in (window.mute_button, button(window, "Extra buttons")))
+    assert keys_end <= window.favorites_box.mapTo(window, QPoint(0, 0)).y()
