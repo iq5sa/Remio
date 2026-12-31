@@ -18,12 +18,43 @@ This project was first published as **Remio**.
 
 ## Requirements
 
-- macOS and Python 3.10 or newer. The app is developed and used on macOS; other systems are untested.
-- ADB from [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
+- macOS 12 or newer, or Linux: Ubuntu 22.04, Debian 12, Fedora 36 or newer. On ARM computers, Ubuntu 24.04, Debian 13 or Fedora 40 or newer
+- ADB, from your package manager or [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
 - An Android TV with developer options and wireless debugging turned on
 - Optional: [VLC](https://www.videolan.org/vlc/) or [Just Player](https://github.com/moneytoo/Player) on the TV to play links, and [scrcpy](https://github.com/Genymobile/scrcpy) on the computer to mirror the screen
 
 ## Install
+
+Get the file for your system from [Releases](https://github.com/iq5sa/Remio/releases).
+
+### macOS
+
+1. Open the `.dmg` file and drag **Jood TV Remote** to **Applications**.
+2. Install ADB: `brew install android-platform-tools`
+3. Open the app. The first time, macOS says it can't check it, because the app isn't signed with a paid Apple developer account. Go to **System Settings > Privacy & Security** and choose **Open Anyway**.
+4. If macOS asks for access to your local network, allow it. The app needs it to reach the TV.
+
+To use the `joodtv` command too:
+
+```bash
+mkdir -p ~/.local/bin && ln -s "/Applications/Jood TV Remote.app/Contents/MacOS/joodtv" ~/.local/bin/joodtv
+```
+
+### Linux
+
+Choose `x86_64` for Intel and AMD computers, or `aarch64` for ARM.
+
+```bash
+sudo apt install adb
+tar xzf jood-tv-remote-1.0.0-linux-x86_64.tar.gz
+./jood-tv-remote-1.0.0-linux-x86_64/install.sh
+```
+
+This adds the app to your apps menu and the `joodtv` command to `~/.local/bin`, for your user only. To remove it, run `install.sh --uninstall`.
+
+### From source
+
+Needs Python 3.10 or newer.
 
 ```bash
 git clone https://github.com/iq5sa/Remio.git
@@ -31,7 +62,7 @@ cd Remio
 ./install.sh
 ```
 
-This puts the app in `~/.local/share/jood-tv-remote` and the `joodtv` and `tvvlc` commands in `~/.local/bin`. Run it again to update after changing the code.
+This puts the app in `~/.local/share/jood-tv-remote`, and the `joodtv` and `tvvlc` commands in `~/.local/bin`. Run it again to update after changing the code. `tvvlc` needs zsh.
 
 For Tab completion in zsh, add this to `~/.zshrc`, after `compinit`:
 
@@ -63,7 +94,7 @@ source /path/to/Remio/completions/joodtv.zsh
 | `joodtv sleep 45` | Turn the TV off in 45 minutes |
 | `joodtv help` | Show all commands |
 
-`tvvlc '<link>' [subtitle]` plays a link in VLC with an optional subtitle file.
+`joodtv vlc '<link>' [subtitle]` plays a link in VLC with an optional subtitle file.
 
 ## Privacy
 
@@ -81,6 +112,7 @@ source /path/to/Remio/completions/joodtv.zsh
 | `jood_tv_share.py` | The folder sharing server |
 | `helper/` | A small Java helper that runs on the TV for exact seeking |
 | `bin/`, `completions/` | The commands and their Tab completion |
+| `packaging/` | Builds the downloads for macOS and Linux |
 | `tests/` | Tests that use a pretend TV and never touch a real one |
 
 ```bash
@@ -95,5 +127,19 @@ Run the app from this folder with `python jood_tv_remote.py`, or a command with 
 ruff check .
 python -m pytest
 ```
+
+### Build the downloads
+
+```bash
+packaging/build.sh
+```
+
+This builds the download for the system it runs on into `dist/`. On macOS, set `PYTHON` to the Python from python.org to support both Apple and Intel Macs. To build both Linux downloads with Docker:
+
+```bash
+packaging/build-linux.sh
+```
+
+Check a build with `tests/packaged/check.sh <path to joodtv>`. The version number is `VERSION` in `jood_tv_core.py`.
 
 After changing `helper/JoodMedia.java`, rebuild it with `helper/build.sh`, which needs a JDK and the Android SDK.

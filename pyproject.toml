@@ -1,12 +1,15 @@
 [project]
 name = "jood-tv-remote"
-version = "0.2.0"
+dynamic = ["version"]
 description = "A desktop remote and command line for Android TV"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "PySide6>=6.6,<7",
+    "PySide6-Essentials>=6.6,<7",
 ]
+
+[tool.setuptools.dynamic]
+version = {attr = "jood_tv_core.VERSION"}
 
 [tool.setuptools]
 py-modules = ["jood_tv_core", "jood_tv_remote", "jood_tv_share"]

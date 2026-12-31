@@ -27,9 +27,15 @@ CONFIG_PATH = Path(os.environ.get(
 TIMER_FILE = "/data/local/tmp/joodtv_sleep"
 TIMER_MARK = "joodtv-sleep-timer"
 MEDIA_HELPER = Path(__file__).resolve().with_name("helper") / "joodmedia.jar"
+VERSION = "1.0.0"
 VLC = "org.videolan.vlc"
 JUST = "com.brouken.player"
 PLAYERS = {"vlc": "VLC", "just": "Just Player"}
+VLC_SUBTITLES = (".srt", ".ass", ".ssa", ".vtt", ".sub")
+VLC_FOLDER = "/sdcard/Download/tvvlc"  # Where the subtitle goes on the TV
+LAST_LINK = Path.home() / ".local" / "state" / "tvvlc" / "last"  # For `tvvlc restart`
+CA_FILES = ("/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+            "/etc/ssl/ca-bundle.pem", "/etc/ssl/cert.pem")  # Where Linux systems keep them
 JUST_CANT_PLAY = (".wmv", ".wma")
 KEEP_SHOWN = {"com.android.tv.settings", "com.android.settings", "com.android.vending",
               "com.google.android.gms", "com.realtek.tv"}  # Hiding these can make the TV hard to use.
@@ -99,6 +105,8 @@ class Config:
         self.data = {"devices": [], "last_device": "", "favorites": None,
                      "app_names": {}, "scenes": DEFAULT_SCENES}
         try:
+            if self.path.stat().st_mode & 0o077:
+                self.path.chmod(0o600)  # Older versions let other users of this computer read it.
             stored = json.loads(self.path.read_text(encoding="utf-8"))
             if isinstance(stored, dict):
                 self.data.update(stored)
@@ -124,6 +132,8 @@ class Config:
         self.data[key] = value
         self.path.parent.mkdir(parents=True, exist_ok=True)
         temp = self.path.with_suffix(".tmp")
+        temp.touch(mode=0o600)  # Only for this user: it holds the secret behind the share links.
+        temp.chmod(0o600)
         temp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False), encoding="utf-8")
         temp.replace(self.path)
 
@@ -158,7 +168,9 @@ def find_adb():
     for candidate in ("/opt/homebrew/bin/adb", "/usr/local/bin/adb"):
         if Path(candidate).exists():
             return candidate
-    raise TvError("adb was not found. Install Android Platform Tools first.")
+    raise TvError("adb was not found. Install Android Platform Tools first" + (
+        ": brew install android-platform-tools" if sys.platform == "darwin" else
+        ", for example: sudo apt install adb" if sys.platform.startswith("linux") else "."))
 
 
 def adb(*args, serial=None, timeout=12, binary=False):
@@ -178,7 +190,7 @@ def trusted_https(url):
     """False only when the server's certificate is the problem.
 
     Checks against public authorities alone, as a TV does. Certificates that were
-    added to this Mac's keychain by hand are left out, because the TV doesn't have them.
+    added to a Mac's keychain by hand are left out, because the TV doesn't have them.
     """
     parts = urlparse(url)
     roots = None
@@ -190,8 +202,10 @@ def trusted_https(url):
                 stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout or None
         except (OSError, subprocess.TimeoutExpired):
             return True
+    # A packaged app brings its own SSL library, which doesn't know where this system keeps them.
+    file = None if roots else next((name for name in CA_FILES if os.path.exists(name)), None)
     try:
-        context = ssl.create_default_context(cadata=roots)
+        context = ssl.create_default_context(cafile=file, cadata=roots)
         with socket.create_connection((parts.hostname, parts.port or 443), timeout=6) as plain:
             with context.wrap_socket(plain, server_hostname=parts.hostname):
                 return True
@@ -565,11 +579,12 @@ class Tv:
     def close_app(self, package):
         self.shell(f"am force-stop {shlex.quote(package)}")
 
-    def _start(self, command):
-        output = self.shell(command + " 2>&1", timeout=15)
+    def _start(self, command, timeout=15):
+        output = self.shell(command + " 2>&1", timeout=timeout)
         problems = [line.strip() for line in output.splitlines() if line.strip().startswith("Error")]
         if problems:  # Android prints "Error type 3" first, and the reason on the next line.
             raise TvError(problems[-1].removeprefix("Error").lstrip(": "))
+        return output
 
     # Links, typing and files
     def open_link(self, url):
@@ -591,10 +606,10 @@ class Tv:
         self.open_link("https://www.youtube.com/results?search_query=" + quote_plus(words.strip()))
 
     def play_link(self, url, subtitle="", title="", shared=False, player=""):
-        """Play a link in the chosen player. `shared` means this Mac is serving it."""
+        """Play a link in the chosen player. `shared` means this computer is serving it."""
         if (player or self.config.player) == "just":
             if subtitle and not shared:
-                raise TvError("Just Player can only use subtitles with files shared from this Mac. "
+                raise TvError("Just Player can only use subtitles with files shared from this computer. "
                               "Choose VLC to add a subtitle to this link.")
             self.play_in_just(url, title)
         else:
@@ -622,23 +637,37 @@ class Tv:
             raise
 
     def play_in_vlc(self, url, subtitle=""):
-        """Use the tvvlc helper, so `tvvlc restart` works afterwards."""
-        helper = shutil.which("tvvlc") or str(Path.home() / ".local" / "bin" / "tvvlc")
-        if not Path(helper).exists():
-            raise TvError("The tvvlc command is missing from ~/.local/bin.")
-        env = dict(os.environ, TVVLC_DEVICE=self.serial)
-        env["PATH"] = str(Path(find_adb()).parent) + os.pathsep + env.get("PATH", "/usr/bin:/bin")
-        command = [helper, url.strip()] + ([subtitle] if subtitle else [])
+        """Play a link from the beginning. `tvvlc restart` can open it again afterwards."""
+        url, on_tv = url.strip(), ""
+        if not re.match(r"(https?|rtsp|rtmp)://", url, re.I):
+            raise TvError("Enter a full link that starts with http:// or https://.")
+        if subtitle:
+            path = Path(subtitle).expanduser()
+            if not path.is_file():
+                raise TvError(f"No such subtitle file: {path}")
+            if path.suffix.lower() not in VLC_SUBTITLES:
+                raise TvError(f"This is not a subtitle file: {path.name}")
+            # Copy it before closing VLC, so a failed copy leaves the current video alone.
+            on_tv = f"{VLC_FOLDER}/subtitle{path.suffix.lower()}"
+            self.shell(f"mkdir -p {VLC_FOLDER}")
+            adb("push", path, on_tv, serial=self.serial, timeout=60)
+        extra = f" --es subtitles_location {on_tv}" if on_tv else ""
         try:
-            proc = subprocess.run(command, capture_output=True, text=True, env=env, timeout=90,
-                                  stdin=subprocess.DEVNULL)
-        except subprocess.TimeoutExpired:
-            raise TvError("VLC did not open in time.")
-        if proc.returncode:
-            if self.is_hidden(VLC):
+            output = self._start(f"am force-stop {VLC}; sleep 1; am start -W -a android.intent.action.VIEW "
+                                 f"-d {shlex.quote(url)} -t 'video/*' -p {VLC} --ez from_start true{extra}",
+                                 timeout=40)
+        except TvError as error:
+            if "unable to resolve" in str(error) or "does not exist" in str(error):
                 raise TvError(self._missing(VLC))
-            raise TvError(proc.stderr.strip().removeprefix("tvvlc: ").split("\nUsage:")[0]
-                          or "VLC did not open the link.")
+            raise
+        if "Status: ok" not in output:
+            raise TvError("VLC did not open the link.")
+        try:
+            LAST_LINK.parent.mkdir(parents=True, exist_ok=True)
+            LAST_LINK.touch(mode=0o600)
+            LAST_LINK.write_text(f"{url}\n{on_tv}\n", encoding="utf-8")
+        except OSError:
+            pass  # Only `tvvlc restart` needs it.
 
     def type_text(self, text):
         """adb can only type plain English characters."""
@@ -679,9 +708,12 @@ class Tv:
         return data[start:]
 
     def mirror(self):
-        tool = shutil.which("scrcpy") or "/opt/homebrew/bin/scrcpy"
-        if not Path(tool).exists():
-            raise TvError("Mirroring needs scrcpy. Install it with: brew install scrcpy")
+        places = ("/opt/homebrew/bin/scrcpy", "/usr/local/bin/scrcpy")  # Not on the PATH of Finder apps
+        tool = shutil.which("scrcpy") or next((place for place in places if Path(place).exists()), "")
+        if not tool:
+            raise TvError("Mirroring needs scrcpy. " + (
+                "Install it with: brew install scrcpy" if sys.platform == "darwin"
+                else "Install it first: https://github.com/Genymobile/scrcpy"))
         env = dict(os.environ, ADB=find_adb())
         subprocess.Popen([tool, "-s", self.serial, "--video-bit-rate", "4M", "--max-fps", "30",
                           "--max-size", "1024", "--no-audio", "--window-title", "Jood TV"],
@@ -766,7 +798,7 @@ Control
   joodtv pause | next | prev   Control what is playing (pause again to resume)
   joodtv seek <time>           Go to 12:30 or 50%, or jump +30 / -30 seconds
   joodtv on | off              Wake the TV / put it to sleep
-  joodtv sleep [minutes|off]   Sleep timer; it keeps running if this Mac sleeps
+  joodtv sleep [minutes|off]   Sleep timer; it keeps running if this computer sleeps
   joodtv scene [name]          List scenes, or run one
 
 Apps and links
@@ -783,8 +815,8 @@ Apps and links
   joodtv player [vlc|just]     Show or choose the player for cast, share and the app
   joodtv type <text>           Type into the TV (English only)
 
-Play from this Mac
-  joodtv cast <file>           Play a file from this Mac on the TV, without copying it
+Play from this computer
+  joodtv cast <file>           Play a file from this computer on the TV, without copying it
   joodtv share [folder]        Share a folder: play it on the TV or copy the links
 
 Files and screen
@@ -826,7 +858,7 @@ def describe(status, config, length=0):
 class PlayQueue:
     """Plays shared files one after another in Just Player, which can't open a playlist.
 
-    It runs on this Mac: it starts a file, waits until the TV says the video ended, then starts
+    It runs on this computer: it starts a file, waits until the TV says the video ended, then starts
     the next one. It stops by itself when you close Just Player or open something else.
     `report(text, error)` is called from its own thread.
     """
@@ -1024,6 +1056,9 @@ def main(argv):
     command, args = (argv[0].lower() if argv else "help"), argv[1:]
     if command in ("help", "-h", "--help"):
         print(HELP, end="")
+        return 0
+    if command in ("version", "--version"):
+        print(f"Jood TV Remote {VERSION}")
         return 0
     config = Config()
 

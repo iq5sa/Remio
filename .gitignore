@@ -29,3 +29,6 @@ Thumbs.db
 *.local
 .env
 .env.*
+
+# The packaging recipe is part of the source
+!packaging/*.spec

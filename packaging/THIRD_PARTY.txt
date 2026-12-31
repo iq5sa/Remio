@@ -1,0 +1,17 @@
+Jood TV Remote is packaged together with this software:
+
+Qt 6 and PySide6 (Qt for Python), The Qt Company
+  Used under the GNU Lesser General Public License, version 3.
+  License: https://www.gnu.org/licenses/lgpl-3.0.html
+  Source:  https://download.qt.io/official_releases/QtForPython/
+  The Qt files in this package are separate, unmodified libraries. You may replace them
+  with your own compatible build.
+
+Python, Python Software Foundation
+  Used under the PSF License: https://docs.python.org/3/license.html
+
+PyInstaller (the program that starts the app)
+  GPL version 2 or later, with an exception that allows packaging any program:
+  https://pyinstaller.org/en/stable/license.html
+
+adb, scrcpy, VLC and Just Player are not included. The app uses them when you install them.

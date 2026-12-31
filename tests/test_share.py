@@ -97,3 +97,11 @@ def test_stopping_cuts_streams(share, library, config):
         socket.create_connection((host, int(port)), 1)
     viewer.close()
     assert Share(str(library), config).code() == code  # Links still work next time.
+
+
+def test_links_to_hidden_files_stay_private(share, library):
+    (library / "visible.mp4").symlink_to(library / ".hidden/h.mp4")
+    (library / "shown.mp4").symlink_to(library / "big.mkv")  # A link to a shared file is fine.
+    assert "visible.mp4" not in share.files() and "shown.mp4" in share.files()
+    assert get(share, f"/{share.code()}/visible.mp4")[0] == 404
+    assert get(share, path(share, "shown.mp4"))[0] == 200

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stands in for adb when a packaged build is tested, so it never reaches a TV.
+echo "$*" | head -1 >> "${ADB_LOG:-/dev/null}"
+case "$*" in
+    *devices*) printf 'List of devices attached\n192.168.1.50:5555\tdevice\n' ;;
+    *@@*) printf '@@power\n mWakefulness=Awake\n@@focus\n mCurrentFocus=Window{1 u0 com.netflix.ninja/x}\n@@volume\n Max: 100\n streamVolume:15\n@@media\n' ;;
+    *query-activities*512*) ;;
+    *query-activities*) printf 'com.netflix.ninja/.M\norg.videolan.vlc/.S\n' ;;
+    *"am start -W"*) echo "Status: ok" ;;
+    *) echo "Starting" ;;
+esac

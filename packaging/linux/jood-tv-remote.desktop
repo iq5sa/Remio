@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Jood TV Remote
+Comment=Control an Android TV on your network
+Exec="@APP@"
+Icon=jood-tv-remote
+Terminal=false
+Categories=AudioVideo;Utility;
+Keywords=TV;Android;Remote;
