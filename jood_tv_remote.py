@@ -22,7 +22,7 @@ import jood_tv_core as core
 import jood_tv_look as look
 from jood_tv_core import Config, PlayQueue, Tv, TvError, clock
 from jood_tv_look import (
-    Button, Cell, Cells, Check, Choice, IconButton, Key, Number, NumberPad, Pill, RemoteArea, Ring, Strip, Touchpad
+    Button, Cell, Cells, Check, Choice, IconButton, Key, Line, Number, NumberPad, Pill, RemoteArea, Ring, Strip, Touchpad
 )
 from jood_tv_share import Share, find_subtitle
 
@@ -291,7 +291,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Jood TV Remote")
         screen = QApplication.primaryScreen()
         self.resize(420, min(780, screen.availableGeometry().height() - 40) if screen else 780)
-        self.setMinimumSize(370, 680)
+        self.setMinimumSize(370, 715)
         self.setAcceptDrops(True)
         self.set_look(self.config.data.get("look"), save=False)
         self.build()
@@ -503,30 +503,24 @@ class MainWindow(QMainWindow):
             self.show_apps()
 
     def build_now_playing(self):
-        self.now_title = QLabel("Nothing playing", objectName="nowTitle")
-        self.now_detail = QLabel("", objectName="muted")
-        for label in (self.now_title, self.now_detail):
-            label.setTextFormat(Qt.PlainText)
-            label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        words = QVBoxLayout()
-        words.setSpacing(1)
-        words.addWidget(self.now_title)
-        words.addWidget(self.now_detail)
-        self.play_button = IconButton("play", lambda: self.media("play-pause"), "Play / pause (Space)", 38, True)
+        self.now_title = Line("Nothing playing", objectName="nowTitle")
+        self.now_detail = Line("", objectName="muted")
+        self.play_button = IconButton("play", lambda: self.media("play-pause"), "Play / pause (Space)", 44, True)
         frame = QFrame(objectName="bar")
         box = QVBoxLayout(frame)
-        box.setContentsMargins(16, 9, 12, 9)
+        box.setContentsMargins(14, 9, 14, 9)
         box.setSpacing(5)
-        line = QHBoxLayout()
-        line.setSpacing(2)
-        box.addLayout(line)
-        line.addLayout(words, 1)
-        line.addSpacing(6)
-        for symbol, action, tip in (("previous", "previous", "Previous"), ("rewind", "rewind", "Back a few seconds")):
-            line.addWidget(IconButton(symbol, lambda a=action: self.media(a), tip, 32))
-        line.addWidget(self.play_button)
-        for symbol, action, tip in (("forward", "fast-forward", "Forward a few seconds"), ("next", "next", "Next")):
-            line.addWidget(IconButton(symbol, lambda a=action: self.media(a), tip, 32))
+        controls = QHBoxLayout()  # From one edge of the window to the other
+        controls.setSpacing(0)
+        for button in (IconButton("previous", lambda: self.media("previous"), "Previous", 40),
+                       IconButton("rewind", lambda: self.media("rewind"), "Back a few seconds", 40),
+                       self.play_button,
+                       IconButton("forward", lambda: self.media("fast-forward"), "Forward a few seconds", 40),
+                       IconButton("next", lambda: self.media("next"), "Next", 40)):
+            if controls.count():
+                controls.addStretch(1)
+            controls.addWidget(button)
+        box.addLayout(controls)
 
         self.seek_bar = SeekBar()
         self.seek_bar.valueChanged.connect(self.preview_seek)
@@ -538,10 +532,15 @@ class MainWindow(QMainWindow):
             Button("+30s", lambda: self.jump(30), "small", "Forward 30 seconds (Shift+Right)")]
         self.seek_row = QWidget()
         seek = row(self.seek_buttons[0], self.position_button, self.seek_bar, self.length_label, self.seek_buttons[1])
-        seek.setContentsMargins(0, 0, 4, 0)
+        seek.setContentsMargins(0, 0, 0, 0)
         seek.setSpacing(5)
         self.seek_row.setLayout(seek)
         box.addWidget(self.seek_row)
+        words = QVBoxLayout()
+        words.setSpacing(1)
+        words.addWidget(self.now_title)
+        words.addWidget(self.now_detail)
+        box.addLayout(words)
         self.show_seek(None)
         return frame
 
@@ -783,7 +782,6 @@ class MainWindow(QMainWindow):
         self.show_heading()
         self.now_title.setText("Not connected")
         self.now_detail.setText(reason)
-        self.now_detail.setToolTip(reason)
         self.volume_pill.set_value("")
         self.show_seek(None)
         self.say(reason)
@@ -899,7 +897,6 @@ class MainWindow(QMainWindow):
             self.volume_pill.set_value(str(state["volume"]))
         self.mute_button.setChecked(bool(state["muted"]))
         self.mute_button.setText("Muted" if state["muted"] else "Mute")
-        self.now_detail.setToolTip("")
         self.show_times()
 
     def show_times(self):

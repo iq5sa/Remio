@@ -5,6 +5,7 @@
 A new design, like a remote on a phone.
 
 - The remote is one narrow window with large keys, a ring, and tall channel and volume keys
+- The player controls fill the width of the window, with the title below them
 - Apps, typing, sharing, scenes and TV details open from the ⋯ menu. The arrow or Esc goes back to the remote
 - New: number keys for channels, on screen and on the keyboard
 - New: a light look and a dark look

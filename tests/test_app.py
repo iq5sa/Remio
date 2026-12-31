@@ -199,3 +199,24 @@ def test_every_icon_can_be_drawn():
             box = look._path(text).boundingRect()
             assert not box.isEmpty() or name == "minus", name
             assert box.left() >= 1 and box.top() >= 1 and box.right() <= 23 and box.bottom() <= 23, name
+
+
+def test_player_bar_is_full_width_with_the_title_below(window):
+    bar = window.now_playing
+    places = [button(window, tip).mapTo(bar, QPoint(0, 0)).x() + button(window, tip).width() / 2
+              for tip in ("Previous", "Back a few", "Play / pause", "Forward a few", "Next")]
+    steps = [b - a for a, b in zip(places, places[1:])]
+    assert max(steps) - min(steps) <= 3 and places[-1] - places[0] > 0.8 * bar.width()
+    assert window.now_title.y() > window.play_button.y() + window.play_button.height() - 1
+    window.now_title.setText("A very long title " * 12)
+    assert window.now_title.text().endswith("…") and window.now_title.toolTip().startswith("A very long title A very")
+    window.now_title.setText("Short")
+    assert window.now_title.text() == "Short" and not window.now_title.toolTip()
+
+
+def test_nothing_overlaps_in_the_smallest_window(window):
+    window.resize(window.minimumSize())
+    window.seek_row.show()  # The bar is at its tallest while something plays.
+    window.until(lambda: False, 0.1)
+    keys_end = max(b.mapTo(window, b.rect().bottomLeft()).y() for b in (window.mute_button, button(window, "Extra buttons")))
+    assert keys_end <= window.favorites_box.mapTo(window, QPoint(0, 0)).y()

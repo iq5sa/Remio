@@ -6,8 +6,8 @@ Everything is drawn here, so the app looks the same on macOS and Linux and needs
 from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QRegion
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSpinBox, QStyle, QStyleOptionButton,
-    QWidget
+    QCheckBox, QComboBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSpinBox, QStyle,
+    QStyleOptionButton, QWidget
 )
 
 LOOKS = {
@@ -520,6 +520,32 @@ class Ring(QWidget):
         painter.setFont(font)
         painter.setPen(color("ink"))
         painter.drawText(outer, Qt.AlignCenter, "OK")
+
+
+class Line(QLabel):
+    """One line of text. When it is too long it ends in "…", and the tooltip has all of it."""
+
+    def __init__(self, text, **more):
+        super().__init__("", **more)
+        self.setTextFormat(Qt.PlainText)
+        self.setAlignment(Qt.AlignCenter)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.full = ""
+        self.setText(text)
+
+    def setText(self, text):
+        self.full = " ".join(text.split())
+        self.fit()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
+
+    def fit(self):
+        self.ensurePolished()
+        shown = self.fontMetrics().elidedText(self.full, Qt.ElideRight, self.width())
+        super().setText(shown)
+        self.setToolTip(self.full if shown != self.full else "")
 
 
 class Choice(QComboBox):
