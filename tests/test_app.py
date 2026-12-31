@@ -7,7 +7,7 @@ pytest.importorskip("PySide6.QtWidgets")
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QRawFont
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtWidgets import QApplication, QPushButton, QScrollArea
 
 import jood_tv_core as core
 import jood_tv_look as look
@@ -214,9 +214,22 @@ def test_player_bar_is_full_width_with_the_title_below(window):
     assert window.now_title.text() == "Short" and not window.now_title.toolTip()
 
 
-def test_nothing_overlaps_in_the_smallest_window(window):
-    window.resize(window.minimumSize())
+@pytest.mark.parametrize("height", [640, 714, 715, 780])
+def test_nothing_overlaps_in_a_low_window(window, height):
+    window.resize(390, height)
     window.seek_row.show()  # The bar is at its tallest while something plays.
     window.until(lambda: False, 0.1)
+    assert window.height() == height
     keys_end = max(b.mapTo(window, b.rect().bottomLeft()).y() for b in (window.mute_button, button(window, "Extra buttons")))
-    assert keys_end <= window.favorites_box.mapTo(window, QPoint(0, 0)).y()
+    below = window.favorites_box if window.favorites_box.isVisible() else window.now_playing
+    assert keys_end <= below.mapTo(window, QPoint(0, 0)).y()
+    assert window.now_playing.geometry().bottom() < height
+
+
+def test_pages_fit_the_narrowest_window(window):
+    window.resize(window.minimumSize())
+    for name in window.page_names:
+        window.go_to(name)
+        window.until(lambda: False, 0.05)
+        for area in window.pages.currentWidget().findChildren(QScrollArea):
+            assert area.widget().width() <= area.viewport().width(), name
