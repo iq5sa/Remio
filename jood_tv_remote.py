@@ -68,6 +68,10 @@ class PlayerBox(Choice):
         for key, name in core.PLAYERS.items():
             self.addItem(name, key)
         self.setCurrentIndex(self.findData(current))
+        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.setMinimumContentsLength(6)  # May shrink in a narrow window, and grows when there is room.
+        self.setMaximumWidth(140)
+        self.setSizePolicy(QSizePolicy.MinimumExpanding, QSizePolicy.Fixed)
         self.setFocusPolicy(Qt.TabFocus)  # A click must not take the arrow keys from the remote.
         self.setAccessibleName("Play with")
         self.setToolTip("Just Player remembers where you stopped. VLC opens more formats and links.")
@@ -291,7 +295,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("Jood TV Remote")
         screen = QApplication.primaryScreen()
         self.resize(420, min(780, screen.availableGeometry().height() - 40) if screen else 780)
-        self.setMinimumSize(370, 715)
+        self.setMinimumSize(390, 640)  # Fits a laptop screen that is 720 pixels high.
         self.setAcceptDrops(True)
         self.set_look(self.config.data.get("look"), save=False)
         self.build()
@@ -390,6 +394,7 @@ class MainWindow(QMainWindow):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.show_heading()
+        self.favorites_box.setVisible(self.height() >= 715)  # In a low window the keys need the room.
         if self.feedback.isVisible():
             QTimer.singleShot(0, self.place_feedback)  # Once the layout has settled
 
@@ -569,14 +574,15 @@ class MainWindow(QMainWindow):
         self.mute_button.setCheckable(True)
         # The places come from the drawing in RemoteArea.SIZE.
         area = RemoteArea()
+        area.add(self.channel_pill, 36, 27, 97, 238)
+        area.add(self.volume_pill, 373, 27, 97, 238)
+        area.add(Key("home", "Home", lambda: self.key("home"), "Home (H)"), 183, 27, 140, 108)
+        area.add(Key("dots", "Extra buttons", lambda: self.go_to("extra")), 14, 498, 140, 108)
+        area.add(self.mute_button, 351, 498, 140, 108)
         area.add(self.ring, 107, 262, 292, 292)
         area.add(self.touchpad, 133, 268, 240, 280)
         area.add(self.numbers, 115, 262, 276, 292)
-        area.add(self.channel_pill, 36, 27, 97, 238)
-        area.add(self.volume_pill, 373, 27, 97, 238)
-        area.add(Key("home", "Home", lambda: self.key("home"), "Home (H)"), 196, 27, 115, 108)
-        area.add(Key("dots", "Extra buttons", lambda: self.go_to("extra")), 27, 498, 115, 108)
-        area.add(self.mute_button, 364, 498, 115, 108)
+        self.numbers.lower()  # Only its keys matter, not the space around them.
 
         self.favorites_box = Strip()
         page = QWidget(objectName="page")
@@ -617,14 +623,13 @@ class MainWindow(QMainWindow):
         self.timer_label = QLabel("Sleep timer: off", objectName="section")
         self.timer_cancel = Button("Cancel", self.cancel_timer, "small")
         self.timer_cancel.setEnabled(False)
-        minutes = row(*[Button(f"{m} min", lambda m=m: self.start_timer(m), "small") for m in (15, 30, 60, 90)],
-                      Button("Other…", self.ask_timer, "small"), None)
+        minutes = row(*[Button(f"{m} min", lambda m=m: self.start_timer(m), "small") for m in (15, 30, 60, 90)], None)
         hint = QLabel("<b>Keyboard</b><br>Arrows, Enter = OK, Esc = back, H = home<br>Space = play or pause, "
                       "Shift + left or right = 30 seconds<br>+ and − = volume, M = mute, 0 to 9 = numbers, T = type",
                       objectName="muted")
         hint.setWordWrap(True)
         return scrolling(panel(section("Volume"), row(self.volume, self.volume_label)),
-                         panel(row(self.timer_label, None, self.timer_cancel), minutes), hint, top=cells)
+                         panel(row(self.timer_label, None, Button("Other…", self.ask_timer, "small"), self.timer_cancel), minutes), hint, top=cells)
 
     def build_apps(self):
         self.app_search = QLineEdit(placeholderText="Search apps…", clearButtonEnabled=True)

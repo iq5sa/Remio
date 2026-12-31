@@ -360,7 +360,7 @@ class Key(DrawnButton):
         painter.setRenderHint(QPainter.Antialiasing)
         painter.setPen(Qt.NoPen)
         painter.setBrush(self.fill("key"))
-        side = self.width() if self.icon_name is None else self.width() * 0.68
+        side = self.width() if self.icon_name is None else self.height() * 0.72
         circle = QRectF((self.width() - side) / 2, 0, side, side)
         painter.drawEllipse(circle)
         if self.icon_name is None:
@@ -493,6 +493,7 @@ class Ring(QWidget):
         return path
 
     def resizeEvent(self, event):
+        self.setMask(QRegion(self.rect(), QRegion.Ellipse))  # The corners belong to the keys around it.
         for name, part in self.parts.items():
             part.setGeometry(self.rect())
             part.setMask(QRegion(self.shape(name).toFillPolygon().toPolygon()))
@@ -638,7 +639,7 @@ class RemoteArea(QWidget):
     def __init__(self):
         super().__init__()
         self.places = []
-        self.setMinimumSize(320, 330)
+        self.setMinimumSize(320, 300)
 
     def add(self, widget, x, y, width, height):
         widget.setParent(self)
