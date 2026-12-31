@@ -61,6 +61,19 @@ def episode(name):
     return match and (re.sub(r"[\W_]+", "", match.group(1)).lower(), int(match.group(2)), int(match.group(3)))
 
 
+def stay_awake():
+    """Keep this computer from idling to sleep, until the returned process or this one ends."""
+    pid = str(os.getpid())
+    command = {"darwin": ["/usr/bin/caffeinate", "-i", "-w", pid],
+               "linux": ["systemd-inhibit", "--what=idle:sleep", "--who=Jood TV Remote", "--why=Sharing videos",
+                         "tail", f"--pid={pid}", "-f", "/dev/null"]}.get(sys.platform)
+    try:
+        return command and subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                                            stderr=subprocess.DEVNULL)
+    except OSError:
+        return None  # Sharing works without it.
+
+
 def find_subtitle(video):
     """The subtitle next to a video: same name first, then the same show and episode."""
     video = Path(video)
@@ -140,6 +153,8 @@ class Share:
         try:
             path = (self.root / name).resolve()
             inside = path.is_relative_to(self.root) and path.is_file()
+            if inside and any(part.startswith(".") for part in path.relative_to(self.root).parts):
+                return None  # A link that leads to a hidden file.
         except OSError:
             return None
         return path if inside and path.suffix.lower() in SERVED else None
@@ -194,7 +209,7 @@ class Share:
         by_network = re.fullmatch(r"\d+(\.\d+){3}", self._tv)
         address = (local_ip(self._tv) if by_network else "") or local_ip()
         if not address or address.startswith("127."):
-            raise TvError("This Mac is not connected to a network.")
+            raise TvError("This computer is not connected to a network.")
         share = self
 
         class Handler(ShareHandler):
@@ -210,9 +225,7 @@ class Share:
             raise TvError("Could not start sharing: no free port.")
         self.base = f"http://{address}:{self._server.server_address[1]}"
         threading.Thread(target=self._server.serve_forever, daemon=True).start()
-        if sys.platform == "darwin":  # Keep the Mac from idling to sleep while sharing.
-            self._awake = subprocess.Popen(["/usr/bin/caffeinate", "-i", "-w", str(os.getpid())],
-                                           stdin=subprocess.DEVNULL)
+        self._awake = stay_awake()
         return self
 
     def stop(self):

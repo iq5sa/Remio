@@ -16,7 +16,7 @@ Usage:
   tvvlc status                Show what VLC is doing
   tvvlc stop                  Close VLC
 
-[subtitle] is a file on this Mac: .srt, .ass, .ssa, .vtt or .sub
+[subtitle] is a file on this computer: .srt, .ass, .ssa, .vtt or .sub
 restart keeps the last subtitle unless you give a new one.
 
 Use another device:
@@ -34,7 +34,7 @@ connect() {
     [[ "$(adb -s "$TV" get-state 2>/dev/null)" == device ]] || die "can't reach $TV"
 }
 
-# play <link> [subtitle file on this Mac] [subtitle already on the TV]
+# play <link> [subtitle file on this computer] [subtitle already on the TV]
 play() {
     local url="$1" sub="$2" tvsub="$3" out extra=""
     if [[ -n "$sub" ]]; then

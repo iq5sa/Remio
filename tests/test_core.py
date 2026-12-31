@@ -80,3 +80,74 @@ def test_player_choice_is_saved(config):
     assert core.Config(config.path).player == "just"
     config.set("player", "junk")
     assert config.player == "vlc"
+
+
+@pytest.fixture
+def vlc(tv, monkeypatch, tmp_path):
+    """The real VLC code on the pretend TV, with nothing copied anywhere."""
+    pushed = []
+    monkeypatch.setattr(core, "adb", lambda *args, **options: pushed.append([str(a) for a in args]) or "")
+    monkeypatch.setattr(core, "LAST_LINK", tmp_path / "state" / "last")
+    shell = tv.shell
+    tv.reply = "Starting: Intent\nStatus: ok"
+    tv.shell = lambda command, timeout=0: (shell(command), tv.reply)[1] if "am start" in command else shell(command)
+    tv.pushed = pushed
+    return tv
+
+
+def test_vlc_link_and_subtitle(vlc, tmp_path):
+    subtitle = tmp_path / "it's.SRT"
+    subtitle.write_text("x")
+    core.Tv.play_in_vlc(vlc, " http://a/it's.mp4?x=1&y=2 ", str(subtitle))
+    assert vlc.pushed == [["push", str(subtitle), "/sdcard/Download/tvvlc/subtitle.srt"]]
+    assert vlc.commands[-1] == (
+        "am force-stop org.videolan.vlc; sleep 1; am start -W -a android.intent.action.VIEW "
+        """-d 'http://a/it'"'"'s.mp4?x=1&y=2' -t 'video/*' -p org.videolan.vlc --ez from_start true """
+        "--es subtitles_location /sdcard/Download/tvvlc/subtitle.srt 2>&1")
+    assert core.LAST_LINK.read_text() == "http://a/it's.mp4?x=1&y=2\n/sdcard/Download/tvvlc/subtitle.srt\n"
+    assert core.LAST_LINK.stat().st_mode & 0o777 == 0o600  # Links can hold private codes.
+
+
+def test_vlc_problems_are_explained(vlc, tmp_path):
+    (tmp_path / "a.txt").write_text("x")
+    for link, subtitle, reason in (("movie.mp4", "", "full link"), ("http://a/b", "/no/such.srt", "No such"),
+                                   ("http://a/b", str(tmp_path / "a.txt"), "not a subtitle")):
+        with pytest.raises(core.TvError, match=reason):
+            core.Tv.play_in_vlc(vlc, link, subtitle)
+    assert not vlc.commands and not vlc.pushed
+    vlc.reply = "Error: Activity not started, unable to resolve Intent { x }"
+    with pytest.raises(core.TvError, match="not installed"):
+        core.Tv.play_in_vlc(vlc, "http://a/b")
+    vlc.off.add(core.VLC)
+    with pytest.raises(core.TvError, match="hidden on this TV"):
+        core.Tv.play_in_vlc(vlc, "http://a/b")
+    vlc.reply = "Starting: Intent\nStatus: timeout"
+    with pytest.raises(core.TvError, match="did not open"):
+        core.Tv.play_in_vlc(vlc, "http://a/b")
+    assert not core.LAST_LINK.exists()
+
+
+def test_version(capsys):
+    assert core.main(["--version"]) == 0
+    assert capsys.readouterr().out == f"Jood TV Remote {core.VERSION}\n"
+
+
+def test_missing_adb_is_explained(monkeypatch, tmp_path):
+    monkeypatch.setattr(core.shutil, "which", lambda name: None)
+    monkeypatch.setattr(core.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(core.Path, "exists", lambda self: False)
+    for system, hint in (("darwin", "brew install"), ("linux", "apt install adb")):
+        monkeypatch.setattr(core.sys, "platform", system)
+        with pytest.raises(core.TvError, match=hint):
+            core.find_adb()
+
+
+def test_settings_are_private(tmp_path):
+    """They hold the secret behind the share links, so other users of this computer can't read them."""
+    path = tmp_path / "config.json"
+    path.write_text("{}")
+    path.chmod(0o644)  # As older versions left it
+    config = core.Config(path)
+    config.set("player", "just")
+    assert path.stat().st_mode & 0o777 == 0o600
+    assert [entry.name for entry in tmp_path.iterdir()] == ["config.json"]

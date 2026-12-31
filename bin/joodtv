@@ -1,4 +1,4 @@
-#!/bin/zsh
+#!/bin/sh
 # Jood TV Remote: no arguments opens the app, anything else is a command.
 # Run 'joodtv help' for the list.
 

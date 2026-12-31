@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Jood TV Remote: the desktop app. All TV commands live in jood_tv_core.py.
 
-Needs PySide6 and adb. Mirroring needs scrcpy; playing links in VLC uses the
-tvvlc command.
+Needs PySide6 and adb. Mirroring needs scrcpy.
 """
 
 import re
@@ -11,7 +10,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QRunnable, QSettings, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QFontDatabase, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView, QAbstractSpinBox, QApplication, QCheckBox, QComboBox, QDialog,
     QDialogButtonBox, QFileDialog, QFormLayout, QFrame, QGridLayout, QHBoxLayout, QInputDialog,
@@ -29,6 +28,7 @@ APP_NAME = "JoodTVRemote"
 POLL_MS = 4000
 SUBTITLES = {".srt", ".ass", ".ssa", ".vtt", ".sub"}
 
+ASSETS = Path(core.__file__).resolve().with_name("assets")
 STYLE = """
 QWidget { color:#f5f5f7; font-size:13px; }
 QWidget#root, QDialog { background:#111214; }
@@ -665,10 +665,10 @@ class MainWindow(QMainWindow):
 
     def build_share(self):
         self.share_folder = QLineEdit(str(self.config.data.get("share_folder") or ""),
-                                      placeholderText="Folder with videos or music on this Mac…")
+                                      placeholderText="Folder with videos or music on this computer…")
         self.share_folder.returnPressed.connect(self.start_share)
         self.share_button = Button("Start sharing", self.toggle_share, "primary")
-        self.share_status = QLabel("Play videos from this Mac on the TV without copying them. "
+        self.share_status = QLabel("Play videos from this computer on the TV without copying them. "
                                    "The links also work on phones and computers on your network.",
                                    objectName="muted")
         self.share_status.setWordWrap(True)
@@ -1545,7 +1545,7 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         if self.share and self.share.streaming and QMessageBox.question(
-                self, "Stop sharing?", "Something is playing from this Mac. Closing the app stops it.\n\n"
+                self, "Stop sharing?", "Something is playing from this computer. Closing the app stops it.\n\n"
                 "Close anyway?", QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             event.ignore()
             return
@@ -1567,10 +1567,24 @@ def clear(layout):
             widget.deleteLater()
 
 
+def add_symbols(app):
+    """Many Linux systems have no font with the button symbols, so bring one. macOS has them all."""
+    number = QFontDatabase.addApplicationFont(str(ASSETS / "symbols.ttf"))
+    if number >= 0:
+        font = app.font()
+        font.setFamilies([font.family(), *QFontDatabase.applicationFontFamilies(number)])
+        app.setFont(font)
+
+
 def main():
     app = QApplication(sys.argv)
+    if sys.platform.startswith("linux"):
+        add_symbols(app)
     app.setApplicationName(APP_NAME)
     app.setOrganizationName(APP_ORG)
+    app.setApplicationVersion(core.VERSION)
+    app.setDesktopFileName("jood-tv-remote")
+    app.setWindowIcon(QIcon(str(ASSETS / "icon.png")))
     window = MainWindow()
     window.show()
     sys.exit(app.exec())
