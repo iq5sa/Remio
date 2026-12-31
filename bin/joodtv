@@ -1,0 +1,11 @@
+#!/bin/zsh
+# Jood TV Remote: no arguments opens the app, anything else is a command.
+# Run 'joodtv help' for the list.
+
+APP_DIR="$HOME/.local/share/jood-tv-remote"
+PYTHON="$APP_DIR/venv/bin/python"
+
+case "$1" in
+    ""|gui) exec "$PYTHON" "$APP_DIR/jood_tv_remote.py" ;;
+    *)      exec "$PYTHON" "$APP_DIR/jood_tv_core.py" "$@" ;;
+esac

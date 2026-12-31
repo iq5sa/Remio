@@ -1,93 +1,99 @@
-# Remio
+# Jood TV Remote
 
-Remio is a desktop control center for Android TVs. It uses Android Debug Bridge (ADB) over a local network to provide D-pad navigation, app shortcuts, volume and power controls, URL/file sharing, screenshots, and basic device information.
+A desktop remote and command line for Android TV. It controls the TV over your local network with Android Debug Bridge (ADB). Nothing needs to be installed on the TV.
 
-![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Linux%20%7C%20Windows-blue)
 ![Python](https://img.shields.io/badge/python-3.10+-green)
 
-## Features
+This project was first published as **Remio**.
 
-- Wireless ADB connection and device discovery
-- D-pad, keyboard, playback, volume, and power controls
-- Quick launch shortcuts for popular streaming apps
-- Installed-app launcher and force-stop actions
-- Send URLs and media files to the TV
-- Screenshot capture and device dashboard
-- Saved TV connections
+## What it does
+
+- **Remote:** D-pad or touchpad, keyboard shortcuts, volume, power, sleep timer
+- **Now playing:** see what is on, pause, and seek to an exact time
+- **Apps:** open, close, rename, mark favorites, and hide or show apps
+- **Type & Send:** type on the TV, search YouTube, open links, copy files, install APKs
+- **Share:** play videos from a folder on this computer in VLC or Just Player, with matching subtitles, without copying them
+- **Scenes:** do several things in one press, such as wake the TV, set the volume and open an app
+- **TV:** screenshots, screen mirroring and device information
 
 ## Requirements
 
-- Python 3.10 or newer
+- macOS and Python 3.10 or newer. The app is developed and used on macOS; other systems are untested.
 - ADB from [Android Platform Tools](https://developer.android.com/tools/releases/platform-tools)
-- `adb` available on your `PATH`
-- An Android TV with developer options and wireless debugging enabled
+- An Android TV with developer options and wireless debugging turned on
+- Optional: [VLC](https://www.videolan.org/vlc/) or [Just Player](https://github.com/moneytoo/Player) on the TV to play links, and [scrcpy](https://github.com/Genymobile/scrcpy) on the computer to mirror the screen
 
-## Installation
-
-```bash
-git clone https://github.com/iq5sa/remio.git
-cd remio
-
-python3 -m venv .venv
-source .venv/bin/activate
-
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-```
-
-On Windows, activate the virtual environment with:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-## Run
+## Install
 
 ```bash
-remio
+git clone https://github.com/iq5sa/Remio.git
+cd Remio
+./install.sh
 ```
 
-You can also run the source script directly:
+This puts the app in `~/.local/share/jood-tv-remote` and the `joodtv` and `tvvlc` commands in `~/.local/bin`. Run it again to update after changing the code.
+
+For Tab completion in zsh, add this to `~/.zshrc`, after `compinit`:
 
 ```bash
-python Remio.py
+source /path/to/Remio/completions/joodtv.zsh
 ```
 
 ## Connect a TV
 
-1. On the Android TV, open **Settings > System > About** and enable developer mode.
-2. Open **Developer options > Wireless debugging** and turn it on.
-3. Approve the computer when the TV asks for authorization.
-4. Enter the TV's IP address and port in **Settings**, such as `192.168.1.50:5555`.
-5. Click **Connect**.
+1. On the TV, open **Settings > System > About** and turn on developer mode.
+2. In **Developer options**, turn on wireless debugging.
+3. Run `joodtv` and choose the connection button at the top right, or run `joodtv connect 192.168.1.50`.
+4. Accept the request that appears on the TV.
 
-If the TV requires pairing, use the pairing code and pairing port shown by Wireless debugging before connecting with the TV's connection port.
+## Commands
 
-ADB discovery is available from **Settings > Discover**.
+`joodtv` on its own opens the app. Some examples:
 
-## Development
+| Command | What it does |
+|---|---|
+| `joodtv now` | Show what the TV is doing |
+| `joodtv vol 30` | Set the volume (also `+5`, `-5`) |
+| `joodtv seek 12:30` | Go to a time (also `+30`, `-30`, `50%`) |
+| `joodtv app netflix` | Open an app by name |
+| `joodtv hide <app>`, `joodtv show <app>` | Hide an app, or bring it back |
+| `joodtv player just` | Play shared files with Just Player (`vlc` to go back) |
+| `joodtv cast <file>` | Play a file from this computer |
+| `joodtv share <folder>` | Share a folder and choose what to play |
+| `joodtv sleep 45` | Turn the TV off in 45 minutes |
+| `joodtv help` | Show all commands |
 
-Run a syntax check:
-
-```bash
-python -m compileall -q Remio.py
-```
-
-Run tests, if present:
-
-```bash
-python -m pytest
-```
-
-## Troubleshooting
-
-- **ADB was not found:** install Android Platform Tools and confirm `adb version` works in your terminal.
-- **Not authorized:** accept the authorization prompt on the TV and re-run the connection.
-- **TV is not discovered:** put the computer and TV on the same network, then verify wireless debugging is enabled.
-- **No response:** confirm the TV appears as `device` in `adb devices`, not `unauthorized` or `offline`.
+`tvvlc '<link>' [subtitle]` plays a link in VLC with an optional subtitle file.
 
 ## Privacy
 
-Remio performs ADB commands only against devices you connect. Connection names and addresses are stored locally using the operating system's Qt settings store.
+- Commands go only to the TV you connect. There is no account and no telemetry.
+- Settings are in `~/.config/jood-tv-remote/config.json`. Keep that file private: it holds the secret behind your share links.
+- While a folder is shared, anyone on your network who has a link can open it. Only video, music and subtitle files are served, and the links stop working when you stop sharing.
+- Shared files travel over plain HTTP, so share only on a network you trust.
 
-No cloud account or telemetry service is used.
+## Development
+
+| File | What it does |
+|---|---|
+| `jood_tv_core.py` | Everything that talks to the TV, and the `joodtv` command |
+| `jood_tv_remote.py` | The app window (PySide6) |
+| `jood_tv_share.py` | The folder sharing server |
+| `helper/` | A small Java helper that runs on the TV for exact seeking |
+| `bin/`, `completions/` | The commands and their Tab completion |
+| `tests/` | Tests that use a pretend TV and never touch a real one |
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt pytest ruff
+```
+
+Run the app from this folder with `python jood_tv_remote.py`, or a command with `python jood_tv_core.py now`. Before committing:
+
+```bash
+ruff check .
+python -m pytest
+```
+
+After changing `helper/JoodMedia.java`, rebuild it with `helper/build.sh`, which needs a JDK and the Android SDK.
