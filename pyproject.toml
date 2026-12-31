@@ -12,7 +12,7 @@ dependencies = [
 version = {attr = "jood_tv_core.VERSION"}
 
 [tool.setuptools]
-py-modules = ["jood_tv_core", "jood_tv_remote", "jood_tv_share"]
+py-modules = ["jood_tv_core", "jood_tv_look", "jood_tv_remote", "jood_tv_share"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

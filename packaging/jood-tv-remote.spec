@@ -17,7 +17,7 @@ a = Analysis(
     datas=[(str(ROOT / "helper" / "joodmedia.jar"), "helper"), (str(ROOT / "assets" / "icon.png"), "assets"),
            (str(ROOT / "assets" / "symbols.ttf"), "assets"), (str(ROOT / "assets" / "symbols-LICENSE.txt"), "assets"),
            (str(ROOT / "packaging" / "THIRD_PARTY.txt"), ".")],
-    hiddenimports=["jood_tv_core", "jood_tv_remote", "jood_tv_share"],
+    hiddenimports=["jood_tv_core", "jood_tv_look", "jood_tv_remote", "jood_tv_share"],
     excludes=["tkinter", "unittest", "pydoc", "PySide6.QtNetwork", "PySide6.QtOpenGL", "PySide6.QtSvg"],
 )
 

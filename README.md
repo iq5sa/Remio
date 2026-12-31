@@ -8,7 +8,7 @@ This project was first published as **Remio**.
 
 ## What it does
 
-- **Remote:** D-pad or touchpad, keyboard shortcuts, volume, power, sleep timer
+- **Remote:** D-pad or touchpad, number keys, keyboard shortcuts, volume, power, sleep timer, in a light or dark look
 - **Now playing:** see what is on, pause, and seek to an exact time
 - **Apps:** open, close, rename, mark favorites, and hide or show apps
 - **Type & Send:** type on the TV, search YouTube, open links, copy files, install APKs
