@@ -1,0 +1,93 @@
+name: iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths: ["ios/**", "helper/joodmedia.jar", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "helper/joodmedia.jar", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+concurrency:
+  # One group for each commit, so that running an old build again doesn't stop the newest one.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the TV code
+        run: swift test --package-path ios/RemioKit
+      - name: Build for iPhone
+        run: |
+          xcodebuild -project ios/Remio.xcodeproj -scheme Remio -configuration Release -sdk iphoneos \
+            -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          test "$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' build/Build/Products/Release-iphoneos/Remio.app/Info.plist)" = 16.0
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/Remio.app out/Payload/
+          cd out && zip -qry Remio-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Remio-unsigned-ipa
+          path: out/Remio-unsigned.ipa
+
+  # Opens every page on the last iOS the iPhone 8 and iPhone X can run, with a pretend TV.
+  screens:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [iPhone-8, iPhone-X]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/Remio.xcodeproj -scheme Remio -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build build
+      - name: Get the iOS 16 simulator
+        run: |
+          xcodebuild -runFirstLaunch
+          xcrun simctl list runtimes  # Starts the simulator service, which the download needs.
+          for try in 1 2 3; do
+            xcodebuild -downloadPlatform iOS -buildVersion 16.4 && break
+            test $try != 3
+            sleep 20
+          done
+          xcrun simctl list runtimes | tee /dev/stderr | grep -q 'iOS 16.4'
+      - name: Take pictures
+        timeout-minutes: 15
+        run: |
+          mkdir -p screens
+          phone=${{ matrix.phone }}
+          id=$(xcrun simctl create "$phone" "com.apple.CoreSimulator.SimDeviceType.$phone" com.apple.CoreSimulator.SimRuntime.iOS-16-4)
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Remio.app
+          SIMCTL_CHILD_REMIO_DEMO=apps xcrun simctl launch "$id" com.joodtools.remio
+          sleep 20  # The first start is slow.
+          for look in light dark; do
+            xcrun simctl ui "$id" appearance "$look"
+            for page in remote numbers touchpad player connect apps send scenes more; do
+              SIMCTL_CHILD_REMIO_DEMO=$page xcrun simctl launch --terminate-running-process "$id" com.joodtools.remio
+              sleep 7
+              for try in 1 2 3; do
+                xcrun simctl io "$id" screenshot "screens/$phone-$look-$page.png"
+                # A blank picture is a very small file. It means that the simulator is still starting the app.
+                test "$(stat -f %z "screens/$phone-$look-$page.png")" -gt 70000 && break
+                echo "$page is still blank"
+                sleep 10
+              done
+              xcrun simctl spawn "$id" launchctl list | grep -q com.joodtools.remio  # It is still running.
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens-${{ matrix.phone }}
+          path: screens

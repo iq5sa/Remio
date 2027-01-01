@@ -1,5 +1,9 @@
 # Changelog
 
+## iPhone app 0.1.0
+
+The first version of Remio for iPhone, for iOS 16 and newer. It has its own version number.
+
 ## 1.1.0
 
 A new design, like a remote on a phone.

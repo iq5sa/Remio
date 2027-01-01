@@ -79,6 +79,15 @@ source /path/to/Remio/completions/joodtv.zsh
 3. Run `joodtv` and choose the connection button at the top right, or run `joodtv connect 192.168.1.50`.
 4. Accept the request that appears on the TV.
 
+## iPhone app (early version)
+
+`ios/` holds a remote for iPhone, for iOS 16 and newer. It talks to the TV directly, so it needs no computer and no ADB. It has the remote, now playing, apps, typing, links, scenes, the sleep timer and TV details. Sharing a folder, sending files, subtitle files and mirroring are only in the desktop app.
+
+- The TV must accept debugging on port 5555. Wireless debugging with a pairing code doesn't work yet.
+- The first time, choose **Allow** on the TV. iOS also asks for access to your local network.
+- To build it, open `ios/Remio.xcodeproj` in Xcode 16 or newer. To run it from Xcode on an iPhone with iOS 16, use Xcode 26, because Xcode 27 needs iOS 17 or newer on the phone.
+- Every change in `ios/` also builds `Remio-unsigned.ipa` on GitHub, under **Actions > iPhone app**. It has to be signed with your own Apple account before it can be installed.
+
 ## Commands
 
 `joodtv` on its own opens the app. Some examples:
@@ -114,6 +123,8 @@ source /path/to/Remio/completions/joodtv.zsh
 | `jood_tv_share.py` | The folder sharing server |
 | `helper/` | A small Java helper that runs on the TV for exact seeking |
 | `bin/`, `completions/` | The commands and their Tab completion |
+| `ios/RemioKit/` | What the iPhone app uses to talk to the TV. Test it with `swift test --package-path ios/RemioKit` |
+| `ios/Remio/` | The iPhone app's screens (SwiftUI) |
 | `packaging/` | Builds the downloads for macOS and Linux |
 | `tests/` | Tests that use a pretend TV and never touch a real one |
 
