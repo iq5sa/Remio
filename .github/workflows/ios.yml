@@ -65,7 +65,7 @@ jobs:
             xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Remio.app
             for look in light dark; do
               xcrun simctl ui "$id" appearance "$look"
-              for page in remote extra apps send scenes device; do
+              for page in remote numbers touchpad connect extra apps send scenes device; do
                 SIMCTL_CHILD_REMIO_DEMO=$page xcrun simctl launch --terminate-running-process "$id" com.joodtools.remio
                 sleep 5
                 xcrun simctl io "$id" screenshot "screens/$phone-$look-$page.png"

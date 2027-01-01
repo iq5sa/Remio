@@ -58,13 +58,18 @@ struct NowPlayingBar: View {
         .accessibilityLabel(name)
     }
 
+    /// Small text that is still easy to hit.
+    private func touchable(_ text: String) -> some View {
+        Text(text).frame(minWidth: 40, minHeight: 44).contentShape(Rectangle())
+    }
+
     private func seekRow(_ position: Int) -> some View {
-        HStack(spacing: 7) {
-            Button("−30") { model.jump(-30) }.accessibilityLabel("Back 30 seconds")
-            Button(clock(Int(dragged ?? Double(position)))) {
+        HStack(spacing: 2) {
+            Button { model.jump(-30) } label: { touchable("−30") }.accessibilityLabel("Back 30 seconds")
+            Button {
                 time = clock(position)
                 asksTime = true
-            }
+            } label: { touchable(clock(Int(dragged ?? Double(position)))) }
             .accessibilityHint("Go to an exact time")
             Slider(value: Binding(get: { dragged ?? Double(position) }, set: { dragged = $0 }), in: 0...Double(model.length)) { editing in
                 if !editing, let target = dragged {
@@ -75,8 +80,9 @@ struct NowPlayingBar: View {
             .accessibilityLabel("Position in the video")
             .accessibilityValue(clock(position))
             Text(clock(model.length)).foregroundColor(.quiet)
-            Button("+30") { model.jump(30) }.accessibilityLabel("Forward 30 seconds")
+            Button { model.jump(30) } label: { touchable("+30") }.accessibilityLabel("Forward 30 seconds")
         }
+        .padding(.vertical, -6)  // The touch areas may reach into the space around the row.
         .font(.caption.monospacedDigit())
         .foregroundColor(.ink)
     }

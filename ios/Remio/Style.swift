@@ -124,8 +124,8 @@ struct PillButtonStyle: ButtonStyle {
             .font(.subheadline)
             .padding(.horizontal, 14)
             .frame(minHeight: 36)
-            .foregroundColor(strong ? .onInk : .ink)
-            .background(Capsule().fill(strong ? Color.ink : configuration.isPressed ? .keyDown : .keyFill))
-            .opacity(!isEnabled ? 0.4 : strong && configuration.isPressed ? 0.7 : 1)
+            .foregroundColor(!isEnabled ? .quiet : strong ? .onInk : .ink)
+            .background(Capsule().fill(!isEnabled ? Color.keyFill : strong ? .ink : configuration.isPressed ? .keyDown : .keyFill))
+            .opacity(strong && configuration.isPressed ? 0.7 : 1)
     }
 }

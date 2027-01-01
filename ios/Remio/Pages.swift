@@ -60,7 +60,7 @@ struct ExtraView: View {
                 } header: {
                     Text("Sleep timer")
                 } footer: {
-                    Text("Minutes until the TV turns off. The timer runs on the TV, so you can close this app.")
+                    Text("Minutes until the TV turns off. The timer runs on the TV, so you can close this app.").foregroundColor(.quiet)
                 }
             }
             .buttonStyle(PillButtonStyle())
@@ -188,7 +188,7 @@ struct SendView: View {
             } header: {
                 Text("Type on the TV")
             } footer: {
-                Text("English letters, numbers and symbols only. For Arabic, use the YouTube search.")
+                Text("English letters, numbers and symbols only. For Arabic, use the YouTube search.").foregroundColor(.quiet)
             }
             Section("Search YouTube") {
                 HStack {
@@ -224,7 +224,7 @@ struct SendView: View {
             } header: {
                 Text("Open a link")
             } footer: {
-                Text("Open uses the TV's default app. Play uses the chosen player.")
+                Text("Open uses the TV's default app. Play uses the chosen player.").foregroundColor(.quiet)
             }
         }
         .buttonStyle(PillButtonStyle())
@@ -272,7 +272,7 @@ struct ScenesView: View {
                 .onDelete { model.settings.scenes.remove(atOffsets: $0) }
                 .onMove { model.settings.scenes.move(fromOffsets: $0, toOffset: $1) }
             } footer: {
-                Text("A scene does several things in one press. Swipe left to delete one.")
+                Text("A scene does several things in one press. Swipe left to delete one.").foregroundColor(.quiet)
             }
             Button { editing = TvScene() } label: { Label("Add scene", systemImage: "plus") }
         }

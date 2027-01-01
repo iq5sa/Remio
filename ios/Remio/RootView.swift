@@ -37,6 +37,8 @@ struct RootView: View {
                 RemoteView(pages: $pages)
                     .toolbar { toolbar }
                     .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(Color.ground, for: .navigationBar)
+                    .toolbarBackground(.visible, for: .navigationBar)
                     .navigationDestination(for: Page.self) { page in
                         Group {
                             switch page {
@@ -49,6 +51,8 @@ struct RootView: View {
                         }
                         .navigationTitle(page.title)
                         .background(Color.ground.ignoresSafeArea())
+                        .toolbarBackground(Color.ground, for: .navigationBar)
+                        .toolbarBackground(.visible, for: .navigationBar)
                     }
             }
             NowPlayingBar()
@@ -61,6 +65,8 @@ struct RootView: View {
             if let page = Demo.page {
                 model.showDemo()
                 pages = Page(rawValue: page).map { [$0] } ?? []
+                model.settings.touchpad = page == "touchpad"
+                choosingTv = page == "connect"
                 greeted = true
             }
             #endif

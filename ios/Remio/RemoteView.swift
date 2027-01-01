@@ -18,7 +18,7 @@ struct RemoteView: View {
                     Cell(symbol: "arrow.uturn.backward", name: "Back") { model.press(.back) }
                 }
                 RemoteKeys(pages: $pages, showsNumbers: showsNumbers)
-                if room.size.height >= 560, !model.favorites.isEmpty {  // On a small iPhone the keys need the room.
+                if room.size.height >= 530, !model.favorites.isEmpty {  // On a small iPhone the keys need the room.
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 7) {
                             ForEach(model.favorites, id: \.self) { package in
@@ -33,6 +33,9 @@ struct RemoteView: View {
             .padding(.bottom, 8)
         }
         .background(Color.ground.ignoresSafeArea())
+        #if DEBUG
+        .onAppear { if Demo.page == "numbers" { showsNumbers = true } }
+        #endif
     }
 }
 
