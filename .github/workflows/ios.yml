@@ -2,10 +2,15 @@ name: iPhone app
 
 on:
   push:
+    branches: [main]
     paths: ["ios/**", "helper/joodmedia.jar", ".github/workflows/ios.yml"]
   pull_request:
     paths: ["ios/**", "helper/joodmedia.jar", ".github/workflows/ios.yml"]
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -37,12 +42,20 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Get the iOS 16 simulator
-        run: xcodebuild -downloadPlatform iOS -buildVersion 16.4
       - name: Build for the simulator
         run: |
           xcodebuild -project ios/Remio.xcodeproj -scheme Remio -configuration Debug -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build build
+      - name: Get the iOS 16 simulator
+        run: |
+          xcodebuild -runFirstLaunch
+          xcrun simctl list runtimes  # Starts the simulator service, which the download needs.
+          for try in 1 2 3; do
+            xcodebuild -downloadPlatform iOS -buildVersion 16.4 && break
+            test $try != 3
+            sleep 20
+          done
+          xcrun simctl list runtimes | tee /dev/stderr | grep -q 'iOS 16.4'
       - name: Take pictures
         run: |
           mkdir -p screens
