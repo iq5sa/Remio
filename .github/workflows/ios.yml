@@ -76,7 +76,13 @@ jobs:
             for page in remote numbers touchpad player connect apps send scenes more; do
               SIMCTL_CHILD_REMIO_DEMO=$page xcrun simctl launch --terminate-running-process "$id" com.joodtools.remio
               sleep 7
-              xcrun simctl io "$id" screenshot "screens/$phone-$look-$page.png"
+              for try in 1 2 3; do
+                xcrun simctl io "$id" screenshot "screens/$phone-$look-$page.png"
+                # A blank picture is a very small file. It means that the simulator is still starting the app.
+                test "$(stat -f %z "screens/$phone-$look-$page.png")" -gt 70000 && break
+                echo "$page is still blank"
+                sleep 10
+              done
               xcrun simctl spawn "$id" launchctl list | grep -q com.joodtools.remio  # It is still running.
             done
           done

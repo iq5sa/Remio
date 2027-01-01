@@ -96,6 +96,7 @@ struct Dock: View {
         .padding(6)
         .frame(height: 58)
         .background(Capsule().fill(Color.card).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
+        .overlay(Capsule().strokeBorder(Color.hairline))
         .padding(.horizontal, 20)
         .padding(.bottom, 6)
     }

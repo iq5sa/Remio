@@ -20,7 +20,7 @@ extension AppModel {
         let name = settings.appName(media.package), now = clock(position(at: date))
         let time = length > 0 ? "\(now) of \(clock(length))" : now
         let state = media.isPlaying ? time : media.state == "PAUSED" ? "Paused at \(now)" : "Loading"
-        return media.title.isEmpty ? (name, state) : (media.title, "\(name) · \(state)")
+        return media.title.isEmpty ? (name, state) : (media.title, state)
     }
 
     var isPlaying: Bool { status?.media?.isPlaying == true }
@@ -68,9 +68,12 @@ struct PlayerCard: View {
             .overlay(alignment: .bottomLeading) {
                 if model.canSeek {
                     GeometryReader { room in
-                        Color.sun.frame(width: room.size.width * CGFloat(model.position(at: now.date)) / CGFloat(max(1, model.length)))
+                        Capsule().fill(Color.white.opacity(0.15))
+                        Capsule().fill(Color.sun).frame(width: room.size.width * CGFloat(model.position(at: now.date)) / CGFloat(max(1, model.length)))
                     }
                     .frame(height: 4)
+                    .padding(.horizontal, 26)
+                    .padding(.bottom, 3)
                     .accessibilityHidden(true)
                 }
             }
