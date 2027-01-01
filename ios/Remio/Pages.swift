@@ -16,6 +16,7 @@ struct SendView: View {
 
     var body: some View {
         List {
+            Group {
             Section {
                 HStack {
                     TextField("Text for the box selected on the TV", text: $text)
@@ -71,6 +72,8 @@ struct SendView: View {
             } footer: {
                 Text("Open uses the TV's default app. Play uses the chosen player.").foregroundColor(.quiet)
             }
+            }
+            .listRowBackground(Color.card)
         }
         .buttonStyle(PillButtonStyle())
         .scrollDismissesKeyboard(.interactively)
@@ -101,6 +104,7 @@ struct ConnectView: View {
     var body: some View {
         NavigationStack {
             List {
+                Group {
                 if model.link == .waitingForApproval {
                     Label("Choose Allow on the TV, and tick Always allow from this computer.", systemImage: "tv")
                 } else if case .connecting(let address) = model.link {
@@ -133,6 +137,8 @@ struct ConnectView: View {
                          + "3. Connect here, then choose Allow on the TV.")
                         .font(.footnote).foregroundColor(.quiet)
                 }
+                }
+                .listRowBackground(Color.card)
             }
             .remioList()
             .navigationTitle("Choose a TV")
