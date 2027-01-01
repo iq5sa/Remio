@@ -140,7 +140,8 @@ final class AppModel: ObservableObject {
                 if Task.isCancelled { return }
                 (connecting, pending) = (nil, nil)
                 link = .offline
-                nextTry = Date().addingTimeInterval(12)
+                // A failed try of another TV must not bring back the last one while the user is still choosing.
+                nextTry = quietly || address == settings.lastDevice ? Date().addingTimeInterval(12) : .distantFuture
                 if !quietly || !toldProblem { say(error.localizedDescription, isError: true) }
                 toldProblem = true
             }

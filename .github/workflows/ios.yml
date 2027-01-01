@@ -86,13 +86,6 @@ jobs:
               xcrun simctl spawn "$id" launchctl list | grep -q com.joodtools.remio  # It is still running.
             done
           done
-      - name: Put small copies in the log  # Temporary, to review the new design
-        if: always()
-        run: |
-          for file in screens/*.png; do
-            sips -s format jpeg -s formatOptions 60 --resampleWidth 375 "$file" --out small.jpg >/dev/null
-            echo "PICTURE $(basename "$file" .png) $(base64 -i small.jpg | tr -d '\n')"
-          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
