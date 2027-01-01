@@ -1,74 +1,49 @@
 import SwiftUI
 import UIKit
 
-/// Glass over a purple and blue glow.
+/// Big blocks in different colors on a warm page.
 extension Color {
-    static let ground = pair(0xece8fb, 0x150f2e)
-    static let solid = pair(0xffffff, 0x2b2152)  // For messages, which lie over other things
-    static let card = pair(0xffffff, 0xffffff, 0.62, 0.12)
-    static let keyTop = pair(0xffffff, 0xffffff, 0.85, 0.22)
-    static let keyBottom = pair(0xffffff, 0xffffff, 0.50, 0.08)
-    static let keyDown = pair(0x4b2fc4, 0xffffff, 0.22, 0.36)
-    static let hairline = pair(0xffffff, 0xffffff, 0.95, 0.24)
-    static let track = pair(0x1d1440, 0xffffff, 0.14, 0.22)
-    static let ink = pair(0x1d1440, 0xffffff)
-    static let quiet = pair(0x554c78, 0xffffff, 1, 0.74)
-    static let brand = pair(0x4b2fc4, 0xd3c8ff)
-    static let strong = pair(0x4b2fc4, 0xffffff)  // OK, play and whatever is switched on
-    static let onStrong = pair(0xffffff, 0x2a1a6b)
-    static let powerRed = pair(0xc9241a, 0xff9d94)
-    static let online = pair(0x12703a, 0x6ff0a8)
-    static let glowPurple = pair(0xb79bff, 0x7a3cff, 0.75, 0.85)
-    static let glowBlue = pair(0x86cdf5, 0x0a8fd8, 0.75, 0.75)
+    static let ground = pair(0xf4f1ea, 0x0f1014)
+    static let card = pair(0xffffff, 0x1f2129)
+    static let slab = pair(0x15171d, 0x2a2d38)  // The dark blocks: the pad and the player. Always with white on top.
+    static let keyDown = Color.gray.opacity(0.35)
+    static let hairline = pair(0xe2ddd1, 0x343743)
+    static let ink = pair(0x15171d, 0xf5f4f0)
+    static let quiet = pair(0x5b5d66, 0xaeb1bd)
+    static let brand = pair(0x3b4fd8, 0xa9b8ff)
+    static let strong = pair(0x15171d, 0xf5f4f0)  // Whatever is switched on
+    static let onStrong = pair(0xffffff, 0x15171d)
+    static let sun = pair(0xffd84a, 0xffd84a)
+    static let onSun = pair(0x15171d, 0x15171d)
+    static let coral = pair(0xe5402f, 0xe5402f)
+    static let powerRed = pair(0xc9281a, 0xff8a7e)
+    static let online = pair(0x14803f, 0x4fdc8c)
+    static let sky = pair(0xdfe7ff, 0x2a3a6e)
+    static let peach = pair(0xffe7c7, 0x5f4420)
+    static let mint = pair(0xd6f5df, 0x1f5235)
+    static let lilac = pair(0xf3dcff, 0x4f3069)
 
-    private static func pair(_ light: UInt32, _ dark: UInt32, _ lightAlpha: CGFloat = 1, _ darkAlpha: CGFloat = 1) -> Color {
+    /// For tiles that take turns.
+    static let blocks: [Color] = [.sky, .peach, .mint, .lilac]
+
+    private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(UIColor { traits in
-            let isDark = traits.userInterfaceStyle == .dark, hex = isDark ? dark : light
+            let hex = traits.userInterfaceStyle == .dark ? dark : light
             return UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
-                           blue: CGFloat(hex & 255) / 255, alpha: isDark ? darkAlpha : lightAlpha)
+                           blue: CGFloat(hex & 255) / 255, alpha: 1)
         })
     }
 }
 
-/// The glow behind every page.
-struct Glow: View {
-    var body: some View {
-        GeometryReader { room in
-            let size = max(room.size.width, room.size.height) * 0.9
-            ZStack {
-                Color.ground
-                spot(.glowPurple, size).position(x: room.size.width * 0.95, y: room.size.height * 0.12)
-                spot(.glowBlue, size).position(x: room.size.width * 0.05, y: room.size.height * 0.90)
-            }
-        }
-        .clipped()
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
-    }
-
-    /// A gradient looks like a blur here, and is much easier to draw.
-    private func spot(_ color: Color, _ size: CGFloat) -> some View {
-        Circle().fill(RadialGradient(colors: [color, color.opacity(0)], center: .center, startRadius: 0, endRadius: size / 2))
-            .frame(width: size, height: size)
-    }
-}
-
-/// A see-through key with a bright edge.
-struct Glass<Outline: InsettableShape>: View {
-    let outline: Outline
+/// The shape of every block.
+struct Block: View {
+    var color = Color.card
+    var radius: CGFloat = 24
     var isDown = false
-    var isOn = false
 
     var body: some View {
-        ZStack {
-            if isOn {
-                outline.fill(Color.strong)
-            } else {
-                outline.fill(LinearGradient(colors: [.keyTop, .keyBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
-            }
-            if isDown { outline.fill(Color.keyDown) }
-            outline.strokeBorder(Color.hairline, lineWidth: 1)
-        }
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        shape.fill(color).overlay(shape.fill(isDown ? Color.keyDown : .clear))
     }
 }
 
@@ -120,17 +95,18 @@ struct TouchKey<Area: Shape, Label: View>: View {
 }
 
 extension View {
-    func cardStyle() -> some View {
+    func cardStyle(_ color: Color = .card) -> some View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Glass(outline: RoundedRectangle(cornerRadius: 24, style: .continuous)))
+            .background(Block(color: color))
     }
 
     /// The same header on every page, and room for the tabs.
     func pageStyle(_ title: String) -> some View {
         navigationTitle(title)
             .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Dock.room) }
-            .background(Glow())
+            .background(Color.ground.ignoresSafeArea())
+            .toolbarBackground(Color.ground, for: .navigationBar)
     }
 }
 
@@ -144,7 +120,7 @@ struct PillButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
             .foregroundColor(!isEnabled ? .quiet : strong ? .onStrong : .ink)
-            .background(Glass(outline: Capsule(), isDown: configuration.isPressed, isOn: strong && isEnabled))
+            .background(Capsule().fill(strong && isEnabled ? Color.strong : configuration.isPressed ? .keyDown : .ground))
             .opacity(strong && configuration.isPressed ? 0.75 : 1)
     }
 }
@@ -181,7 +157,7 @@ struct AppBadge: View {
     }
 
     var body: some View {
-        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).fill(color)
+        RoundedRectangle(cornerRadius: size * 0.32, style: .continuous).fill(color)
             .overlay(Text(name.prefix(1).uppercased()).font(.system(size: size * 0.46, weight: .bold, design: .rounded)).foregroundColor(.white))
             .frame(width: size, height: size)
             .accessibilityHidden(true)

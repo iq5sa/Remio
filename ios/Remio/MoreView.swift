@@ -21,12 +21,12 @@ struct MoreView: View {
             VStack(spacing: 14) {
                 tvCard
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
-                    tile("mic.fill", "Assistant") { model.press(.assistant) }
-                    tile("captions.bubble.fill", "Subtitles") { model.press(.subtitles) }
-                    tile("gearshape.fill", "TV settings") { model.press(.settings) }
-                    tile("camera.fill", "Screenshot", action: takePicture)
-                    tile("memorychip", "Free memory", action: freeMemory)
-                    tile("arrow.triangle.2.circlepath", "Restart TV") { confirmsRestart = true }
+                    tile("mic.fill", "Assistant", .sky) { model.press(.assistant) }
+                    tile("captions.bubble.fill", "Subtitles", .peach) { model.press(.subtitles) }
+                    tile("gearshape.fill", "TV settings", .mint) { model.press(.settings) }
+                    tile("camera.fill", "Screenshot", .lilac, action: takePicture)
+                    tile("memorychip", "Free memory", .sky, action: freeMemory)
+                    tile("arrow.triangle.2.circlepath", "Restart TV", .peach) { confirmsRestart = true }
                 }
                 volumeCard
                 timerCard
@@ -91,17 +91,17 @@ struct MoreView: View {
         .accessibilityHint("Choose a TV")
     }
 
-    private func tile(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+    private func tile(_ symbol: String, _ name: String, _ color: Color, action: @escaping () -> Void) -> some View {
         Button {
             Haptic.tap()
             action()
         } label: {
             VStack(spacing: 8) {
-                Image(systemName: symbol).font(.system(size: 20)).foregroundColor(.brand).frame(height: 24)
+                Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).foregroundColor(.ink).frame(height: 24)
                 Text(name).font(.caption).foregroundColor(.ink).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: 80)
-            .background(Glass(outline: RoundedRectangle(cornerRadius: 22, style: .continuous)))
+            .background(Block(color: color, radius: 22))
         }
         .buttonStyle(TileButtonStyle())
     }

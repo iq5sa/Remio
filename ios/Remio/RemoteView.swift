@@ -7,30 +7,37 @@ struct RemoteView: View {
     @Binding var choosingTv: Bool
     let openPlayer: () -> Void
     @State private var showsNumbers = false
+    private let space: CGFloat = 10
 
     var body: some View {
         GeometryReader { room in
-            let small = room.size.height < 620, gap: CGFloat = small ? 10 : 16
-            let card: CGFloat = 92, lower: CGFloat = small ? 124 : 144
-            // Favorites only where the other keys leave room, so not on an iPhone 8.
-            let strip: CGFloat = model.favorites.isEmpty || small ? 0 : 44
-            let pad = min(room.size.width - 40, 300, max(150, room.size.height - 52 - card - lower - strip - gap * 4.5))
+            let column = max(0, (room.size.width - 40 - space * 3) / 4)
+            let strip: CGFloat = model.favorites.isEmpty || room.size.height < 540 ? 0 : 54
+            // The pad gets what the other blocks leave, so that everything fits on an iPhone 8.
+            let pad = min(290, max(150, room.size.height - 56 - 68 - 44 - 72 - strip - space * 3 - 26))
             VStack(spacing: 0) {
                 header
-                PlayerCard(open: openPlayer).frame(height: card).padding(.horizontal, 20).padding(.top, gap / 2)
-                Spacer(minLength: gap)
-                padArea(pad)
-                Spacer(minLength: gap)
-                keys(height: lower)
-                if strip > 0 {
-                    Spacer(minLength: gap)
-                    favorites.frame(height: strip)
+                Spacer(minLength: 6)
+                VStack(spacing: space) {
+                    HStack(spacing: space) {
+                        padArea.frame(width: column * 3 + space * 2)
+                        VolumeKey().frame(width: column)
+                    }
+                    .frame(height: pad)
+                    tiles.frame(height: 68)
+                    smallKeys.frame(height: 44)
+                    PlayerCard(open: openPlayer).frame(height: 72)
                 }
-                Spacer(minLength: gap)
+                .padding(.horizontal, 20)
+                Spacer(minLength: 10)
+                if strip > 0 {
+                    favorites.frame(height: strip)
+                    Spacer(minLength: 10)
+                }
             }
             .frame(width: room.size.width, height: room.size.height)
         }
-        .background(Glow())
+        .background(Color.ground.ignoresSafeArea())
         #if DEBUG
         .onAppear { if Demo.page == "numbers" { showsNumbers = true } }
         #endif
@@ -38,96 +45,83 @@ struct RemoteView: View {
 
     // MARK: Parts
 
-    private var header: some View {
-        HStack {
-            SmallKey(symbol: "power", name: "Power", ink: .powerRed) { model.togglePower() }
-            Spacer()
-            Button { choosingTv = true } label: {
-                HStack(spacing: 8) {
-                    Circle().fill(model.isOnline ? Color.online : .powerRed).frame(width: 8, height: 8)
-                    Text(model.heading).font(.headline).foregroundColor(.ink).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundColor(.quiet)
-                }
-                .padding(.horizontal, 16)
-                .frame(height: 44)
-                .contentShape(Rectangle())
-            }
-            .accessibilityLabel("\(model.heading), \(model.isOnline ? "connected" : "not connected")")
-            .accessibilityHint("Choose a TV")
-            Spacer()
-            SmallKey(symbol: "rectangle.on.rectangle", name: "Input source") { model.press(.source) }
-        }
-        .padding(.horizontal, 20)
-        .frame(height: 52)
+    private var subtitle: String {
+        guard model.isOnline else { return "Not connected" }
+        guard model.isPlaying, let media = model.status?.media else { return "Connected" }
+        return "\(model.settings.appName(media.package)) is playing"
     }
 
-    /// The ring, touchpad or numbers, with two small keys beside it at the top and two at the bottom.
-    private func padArea(_ size: CGFloat) -> some View {
-        ZStack {
-            if showsNumbers {
-                NumberPad().frame(width: size * 0.9, height: size)
-            } else if model.settings.touchpad {
-                Touchpad().frame(width: size * 0.9, height: size)
-            } else {
-                Ring().frame(width: size, height: size)
-            }
-            VStack {
-                HStack {
-                    SmallKey(symbol: "textformat.123", name: "Numbers", isOn: showsNumbers) { showsNumbers.toggle() }
-                    Spacer()
-                    SmallKey(symbol: "hand.draw", name: "Touchpad", isOn: model.settings.touchpad && !showsNumbers) {
-                        model.settings.touchpad = showsNumbers || !model.settings.touchpad
-                        showsNumbers = false
+    private var header: some View {
+        HStack(spacing: 12) {
+            Button { choosingTv = true } label: {
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 7) {
+                        Text(model.heading).font(.system(size: 27, weight: .bold)).foregroundColor(.ink).lineLimit(1).minimumScaleFactor(0.7)
+                        Image(systemName: "chevron.down").font(.footnote.weight(.bold)).foregroundColor(.quiet)
+                    }
+                    HStack(spacing: 6) {
+                        Circle().fill(model.isOnline ? Color.online : .powerRed).frame(width: 7, height: 7)
+                        Text(subtitle).font(.footnote).foregroundColor(.quiet).lineLimit(1)
                     }
                 }
-                Spacer()
-                HStack {
-                    SmallKey(symbol: "list.bullet", name: "Menu") { model.press(.menu) }
-                    Spacer()
-                    SmallKey(symbol: "keyboard", name: "Type on the TV") { page = .send }
-                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 20)
+            .accessibilityLabel("\(model.heading), \(subtitle)")
+            .accessibilityHint("Choose a TV")
+            TouchKey(name: "Power", area: Circle(), action: { model.togglePower() }) { isDown in
+                Image(systemName: "power").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
+                    .frame(width: 48, height: 48)
+                    .background(Block(color: .coral, radius: 24, isDown: isDown))
+            }
         }
-        .frame(height: size)
+        .padding(.horizontal, 20)
+        .frame(height: 56)
     }
 
-    private func keys(height: CGFloat) -> some View {
-        HStack(spacing: 14) {
-            Rocker(name: "Volume", value: model.status?.volume == nil ? nil : "\(Int(model.volume))",
-                   top: ("plus", "Volume up", .volumeUp), bottom: ("minus", "Volume down", .volumeDown))
-            VStack(spacing: 10) {
-                WideKey(symbol: "arrow.uturn.backward", name: "Back") { model.press(.back) }
-                WideKey(symbol: "house.fill", name: "Home") { model.press(.home) }
-            }
-            VStack(spacing: 10) {
-                WideKey(symbol: "speaker.slash.fill", name: model.status?.muted == true ? "Muted" : "Mute",
-                        isOn: model.status?.muted == true) { model.press(.mute) }
-                WideKey(symbol: "playpause.fill", name: "Play") { model.act { try await $0.media(.playPause) } }
-            }
-            Rocker(name: "Channel", top: ("chevron.up", "Channel up", .channelUp), bottom: ("chevron.down", "Channel down", .channelDown))
+    @ViewBuilder private var padArea: some View {
+        if showsNumbers {
+            NumberPad()
+        } else if model.settings.touchpad {
+            Touchpad()
+        } else {
+            ArrowPad()
         }
-        .frame(height: height)
-        .padding(.horizontal, 20)
+    }
+
+    private var tiles: some View {
+        HStack(spacing: space) {
+            Tile(symbol: "arrow.uturn.backward", name: "Back", color: .sky) { model.press(.back) }
+            Tile(symbol: "house.fill", name: "Home", color: .peach) { model.press(.home) }
+            Tile(symbol: "speaker.slash.fill", name: model.status?.muted == true ? "Muted" : "Mute", color: .mint,
+                 isOn: model.status?.muted == true) { model.press(.mute) }
+            Tile(symbol: "keyboard.fill", name: "Type", color: .lilac) { page = .send }
+        }
+    }
+
+    private var smallKeys: some View {
+        HStack(spacing: 8) {
+            SmallKey(name: "Channel down", text: "CH\u{2212}", repeats: true) { model.press(.channelDown) }
+            SmallKey(name: "Channel up", text: "CH+", repeats: true) { model.press(.channelUp) }
+            SmallKey(name: "Menu", symbol: "line.3.horizontal") { model.press(.menu) }
+            SmallKey(name: "Numbers", text: "123", isOn: showsNumbers) { showsNumbers.toggle() }
+            SmallKey(name: "Touchpad", symbol: "hand.draw.fill", isOn: model.settings.touchpad && !showsNumbers) {
+                model.settings.touchpad = showsNumbers || !model.settings.touchpad
+                showsNumbers = false
+            }
+            SmallKey(name: "Input source", symbol: "rectangle.on.rectangle") { model.press(.source) }
+        }
     }
 
     private var favorites: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 ForEach(model.favorites, id: \.self) { package in
                     let name = model.settings.appName(package)
-                    Button { model.launch(package) } label: {
-                        HStack(spacing: 8) {
-                            AppBadge(package: package, name: name, size: 28)
-                            Text(name).font(.subheadline.weight(.medium)).foregroundColor(.ink)
-                        }
-                        .padding(.leading, 8)
-                        .padding(.trailing, 14)
-                        .frame(height: 44)
-                        .background(Glass(outline: Capsule()))
-                    }
-                    .buttonStyle(TileButtonStyle())
-                    .accessibilityHint("Opens on the TV")
+                    Button { model.launch(package) } label: { AppBadge(package: package, name: name, size: 54) }
+                        .buttonStyle(TileButtonStyle())
+                        .accessibilityLabel(name)
+                        .accessibilityHint("Opens on the TV")
                 }
             }
             .padding(.horizontal, 20)
@@ -137,102 +131,111 @@ struct RemoteView: View {
 
 // MARK: - Keys
 
-private struct SmallKey: View {
+private struct Tile: View {
     let symbol: String
     let name: String
-    var ink = Color.ink
-    var isOn = false
-    let action: () -> Void
-
-    var body: some View {
-        TouchKey(name: name, area: Circle(), action: action) { isDown in
-            ZStack {
-                Glass(outline: Circle(), isDown: isDown, isOn: isOn)
-                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundColor(isOn ? .onStrong : ink)
-            }
-            .frame(width: 46, height: 46)
-        }
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-    }
-}
-
-private struct WideKey: View {
-    let symbol: String
-    let name: String
+    let color: Color
     var isOn = false
     let action: () -> Void
 
     var body: some View {
         TouchKey(name: name, area: Rectangle(), action: action) { isDown in
-            VStack(spacing: 3) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22)
-                Text(name).font(.system(size: 11, weight: .medium)).opacity(0.75).lineLimit(1)
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 19, weight: .semibold)).frame(height: 24)
+                Text(name).font(.system(size: 12, weight: .medium)).lineLimit(1)
             }
             .foregroundColor(isOn ? .onStrong : .ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Glass(outline: RoundedRectangle(cornerRadius: 22, style: .continuous), isDown: isDown, isOn: isOn))
+            .background(Block(color: isOn ? .strong : color, isDown: isDown))
         }
     }
 }
 
-/// A tall key with two ends, such as volume up and down.
-private struct Rocker: View {
-    typealias End = (symbol: String, name: String, key: Key)
-    @EnvironmentObject private var model: AppModel
+private struct SmallKey: View {
     let name: String
-    var value: String?
-    let top: End, bottom: End
+    var symbol = ""
+    var text = ""
+    var isOn = false
+    var repeats = false
+    let action: () -> Void
+
+    var body: some View {
+        TouchKey(name: name, repeats: repeats, area: Rectangle(), action: action) { isDown in
+            Group {
+                if symbol.isEmpty {
+                    Text(text).font(.system(size: 14, weight: .bold, design: .rounded))
+                } else {
+                    Image(systemName: symbol).font(.system(size: 16, weight: .semibold))
+                }
+            }
+            .foregroundColor(isOn ? .onStrong : .ink)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Block(color: isOn ? .strong : .card, radius: 16, isDown: isDown))
+        }
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// The tall key: louder at the top, quieter at the bottom.
+private struct VolumeKey: View {
+    @EnvironmentObject private var model: AppModel
 
     var body: some View {
         VStack(spacing: 0) {
-            half(top, .top)
-            half(bottom, .bottom)
+            half("plus", "Volume up", .volumeUp, .top)
+            half("minus", "Volume down", .volumeDown, .bottom)
         }
         .overlay {
             VStack(spacing: 0) {
-                if let value { Text(value).font(.system(size: 17, weight: .bold, design: .rounded)).foregroundColor(.ink) }
-                Text(name).font(.system(size: 11, weight: .medium)).foregroundColor(.quiet)
+                if model.status?.volume != nil {
+                    Text("\(Int(model.volume))").font(.system(size: 26, weight: .bold, design: .rounded)).foregroundColor(.ink)
+                }
+                Text("Volume").font(.system(size: 12, weight: .medium)).foregroundColor(.quiet)
             }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
         }
-        .clipShape(Capsule())
-        .background(Glass(outline: Capsule()))
-        .frame(width: 70)
+        .background(Color.card)
+        .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
     }
 
-    private func half(_ end: End, _ edge: Alignment) -> some View {
-        TouchKey(name: end.name, repeats: true, area: Rectangle(), action: { model.press(end.key) }) { isDown in
+    private func half(_ symbol: String, _ name: String, _ key: Key, _ edge: Alignment) -> some View {
+        TouchKey(name: name, repeats: true, area: Rectangle(), action: { model.press(key) }) { isDown in
             (isDown ? Color.keyDown : .clear)
                 .overlay(alignment: edge) {
-                    Image(systemName: end.symbol).font(.system(size: 19, weight: .semibold)).foregroundColor(.ink).frame(height: 46)
+                    Image(systemName: symbol).font(.system(size: 24, weight: .semibold)).foregroundColor(.ink).frame(height: 64)
                 }
         }
     }
 }
 
-/// The big round key: four directions around OK.
-private struct Ring: View {
+/// The big dark block: four directions around OK.
+private struct ArrowPad: View {
     @EnvironmentObject private var model: AppModel
 
     private struct Part: Identifiable {
-        let id: String, key: Key, angle: Double, x: CGFloat, y: CGFloat
+        let id: String, key: Key, edge: Alignment
     }
 
     private static let parts = [
-        Part(id: "Up", key: .up, angle: -90, x: 0, y: -1), Part(id: "Right", key: .right, angle: 0, x: 1, y: 0),
-        Part(id: "Down", key: .down, angle: 90, x: 0, y: 1), Part(id: "Left", key: .left, angle: 180, x: -1, y: 0),
+        Part(id: "Up", key: .up, edge: .top), Part(id: "Right", key: .right, edge: .trailing),
+        Part(id: "Down", key: .down, edge: .bottom), Part(id: "Left", key: .left, edge: .leading),
     ]
 
-    /// A quarter of the circle. OK lies on top of its point.
-    private struct Quarter: Shape {
-        let middle: Angle
+    /// From the middle to the two corners of one side. OK lies on top of the middle.
+    private struct Side: Shape {
+        let edge: Alignment
         func path(in rect: CGRect) -> Path {
-            let center = CGPoint(x: rect.midX, y: rect.midY)
+            let topLeft = CGPoint(x: rect.minX, y: rect.minY), topRight = CGPoint(x: rect.maxX, y: rect.minY)
+            let bottomLeft = CGPoint(x: rect.minX, y: rect.maxY), bottomRight = CGPoint(x: rect.maxX, y: rect.maxY)
             var path = Path()
-            path.move(to: center)
-            path.addArc(center: center, radius: min(rect.width, rect.height) / 2, startAngle: middle - .degrees(45),
-                        endAngle: middle + .degrees(45), clockwise: false)
+            path.move(to: CGPoint(x: rect.midX, y: rect.midY))
+            switch edge {
+            case .top: path.addLines([topLeft, topRight])
+            case .trailing: path.addLines([topRight, bottomRight])
+            case .bottom: path.addLines([bottomRight, bottomLeft])
+            default: path.addLines([bottomLeft, topLeft])
+            }
             path.closeSubpath()
             return path
         }
@@ -240,29 +243,30 @@ private struct Ring: View {
 
     var body: some View {
         GeometryReader { room in
-            let side = min(room.size.width, room.size.height), reach = side * 0.37
+            let ok = min(room.size.width, room.size.height) * 0.4
             ZStack {
-                Glass(outline: Circle())
-                ForEach(Ring.parts) { part in
-                    let quarter = Quarter(middle: .degrees(part.angle))
-                    TouchKey(name: part.id, repeats: true, area: quarter, action: { model.press(part.key) }) { isDown in
-                        quarter.fill(isDown ? Color.keyDown : .clear)
-                            .overlay(Image(systemName: "chevron.\(part.id.lowercased())")
-                                .font(.system(size: side * 0.08, weight: .bold)).foregroundColor(.ink)
-                                .offset(x: part.x * reach, y: part.y * reach))
+                ForEach(ArrowPad.parts) { part in
+                    let side = Side(edge: part.edge)
+                    TouchKey(name: part.id, repeats: true, area: side, action: { model.press(part.key) }) { isDown in
+                        side.fill(isDown ? Color.white.opacity(0.18) : .clear)
+                            .overlay(alignment: part.edge) {
+                                Image(systemName: "chevron.\(part.id.lowercased())")
+                                    .font(.system(size: 24, weight: .bold)).foregroundColor(.white).frame(width: 60, height: 60)
+                            }
                     }
                 }
-                TouchKey(name: "OK", area: Circle(), action: { model.press(.ok) }) { isDown in
-                    Circle().fill(Color.strong)
-                        .overlay(Circle().fill(Color.black.opacity(isDown ? 0.2 : 0)))
-                        .overlay(Text("OK").font(.system(size: side * 0.1, weight: .bold, design: .rounded)).foregroundColor(.onStrong))
-                        .scaleEffect(isDown ? 0.96 : 1)
+                TouchKey(name: "OK", area: Rectangle(), action: { model.press(.ok) }) { isDown in
+                    Text("OK").font(.system(size: ok * 0.24, weight: .heavy, design: .rounded)).foregroundColor(.onSun)
+                        .frame(width: ok, height: ok)
+                        .background(Block(color: .sun, radius: ok * 0.32, isDown: isDown))
+                        .scaleEffect(isDown ? 0.95 : 1)
                 }
-                .frame(width: side * 0.42, height: side * 0.42)
+                .frame(width: ok, height: ok)
             }
-            .frame(width: side, height: side)
-            .position(x: room.size.width / 2, y: room.size.height / 2)
+            .frame(width: room.size.width, height: room.size.height)
         }
+        .background(Color.slab)
+        .clipShape(RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 }
 
@@ -272,16 +276,15 @@ private struct Touchpad: View {
     @State private var started: Date?
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
-        Glass(outline: shape)
+        Block(color: .slab, radius: 34)
             .overlay {
-                VStack(spacing: 8) {
-                    Image(systemName: "hand.draw").font(.title2)
+                VStack(spacing: 10) {
+                    Image(systemName: "hand.draw.fill").font(.title2).foregroundColor(.sun)
                     Text("Swipe to move\nTap for OK\nHold for Back").font(.footnote).multilineTextAlignment(.center)
+                        .foregroundColor(.white.opacity(0.8))
                 }
-                .foregroundColor(.quiet)
             }
-            .contentShape(shape)
+            .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 0)
                 .onChanged { if started == nil { started = $0.time } }
                 .onEnded { finish($0) })
@@ -308,21 +311,27 @@ private struct Touchpad: View {
 
 private struct NumberPad: View {
     @EnvironmentObject private var model: AppModel
+    private let rows: [[Int?]] = [[1, 2, 3], [4, 5, 6], [7, 8, 9], [nil, 0, nil]]
 
     var body: some View {
-        GeometryReader { room in
-            let side = min((room.size.height - 24) / 4, (room.size.width - 24) / 3), step = (room.size.height - side) / 3
-            ForEach(0..<10, id: \.self) { digit in
-                let row = digit == 0 ? 3 : (digit - 1) / 3, column = digit == 0 ? 1 : (digit - 1) % 3
-                TouchKey(name: "\(digit)", area: Circle(), action: { model.press(.digit(digit)) }) { isDown in
-                    ZStack {
-                        Glass(outline: Circle(), isDown: isDown)
-                        Text("\(digit)").font(.system(size: side * 0.42, weight: .semibold, design: .rounded)).foregroundColor(.ink)
+        VStack(spacing: 7) {
+            ForEach(rows.indices, id: \.self) { row in
+                HStack(spacing: 7) {
+                    ForEach(0..<3, id: \.self) { column in
+                        if let digit = rows[row][column] { key(digit) } else { Color.clear }
                     }
                 }
-                .frame(width: side, height: side)
-                .position(x: room.size.width / 2 + CGFloat(column - 1) * (side + 12), y: CGFloat(row) * step + side / 2)
             }
+        }
+        .padding(12)
+        .background(Block(color: .slab, radius: 34))
+    }
+
+    private func key(_ digit: Int) -> some View {
+        TouchKey(name: "\(digit)", area: Rectangle(), action: { model.press(.digit(digit)) }) { isDown in
+            Text("\(digit)").font(.system(size: 24, weight: .bold, design: .rounded)).foregroundColor(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Block(color: .white.opacity(0.13), radius: 20, isDown: isDown))
         }
     }
 }

@@ -95,8 +95,7 @@ struct Dock: View {
         }
         .padding(6)
         .frame(height: 58)
-        .background(.ultraThinMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(Color.hairline, lineWidth: 1))
+        .background(Capsule().fill(Color.card).shadow(color: .black.opacity(0.12), radius: 10, y: 3))
         .padding(.horizontal, 20)
         .padding(.bottom, 6)
     }
@@ -116,7 +115,7 @@ struct NoteView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
-                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.solid))
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.card))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.hairline))
                 .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
                 .padding(.horizontal, 20)

@@ -9,7 +9,9 @@ struct ScenesView: View {
     var body: some View {
         ScrollView {
             LazyVGrid(columns: columns, spacing: 12) {
-                ForEach(model.settings.scenes) { card($0) }
+                ForEach(Array(model.settings.scenes.enumerated()), id: \.element.id) { item in
+                    card(item.element, Color.blocks[item.offset % Color.blocks.count])
+                }
                 Button { editing = TvScene() } label: {
                     VStack(spacing: 8) {
                         Image(systemName: "plus").font(.title2)
@@ -17,7 +19,7 @@ struct ScenesView: View {
                     }
                     .foregroundColor(.brand)
                     .frame(maxWidth: .infinity, minHeight: 136)
-                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous)
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous)
                         .strokeBorder(Color.brand.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
                     .contentShape(Rectangle())
                 }
@@ -30,17 +32,17 @@ struct ScenesView: View {
         .sheet(item: $editing) { SceneEditor(scene: $0).preferredColorScheme(model.settings.look.scheme) }
     }
 
-    private func card(_ scene: TvScene) -> some View {
+    private func card(_ scene: TvScene, _ color: Color) -> some View {
         Button { model.act("\(scene.name) is on", busy: "Starting \(scene.name)…") { try await $0.run(scene) } } label: {
             VStack(alignment: .leading, spacing: 4) {
                 Image(systemName: symbol(scene)).font(.system(size: 17, weight: .semibold)).foregroundColor(.onStrong)
                     .frame(width: 40, height: 40).background(Circle().fill(Color.strong))
                 Spacer(minLength: 6)
                 Text(scene.name).font(.headline).foregroundColor(.ink).lineLimit(1)
-                Text(summary(scene)).font(.caption).foregroundColor(.quiet).lineLimit(2).multilineTextAlignment(.leading)
+                Text(summary(scene)).font(.caption).foregroundColor(.ink).opacity(0.8).lineLimit(2).multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, minHeight: 104, alignment: .topLeading)
-            .cardStyle()
+            .cardStyle(color)
         }
         .buttonStyle(TileButtonStyle())
         .accessibilityLabel("Run \(scene.name). \(summary(scene))")
@@ -49,7 +51,7 @@ struct ScenesView: View {
                 Button { editing = scene } label: { Label("Edit", systemImage: "pencil") }
                 Button(role: .destructive) { model.settings.scenes.removeAll { $0.id == scene.id } } label: { Label("Delete", systemImage: "trash") }
             } label: {
-                Image(systemName: "ellipsis").foregroundColor(.quiet).frame(width: 48, height: 48).contentShape(Rectangle())
+                Image(systemName: "ellipsis").foregroundColor(.ink).frame(width: 48, height: 48).contentShape(Rectangle())
             }
             .accessibilityLabel("Edit or delete \(scene.name)")
         }
