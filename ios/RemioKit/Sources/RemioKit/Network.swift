@@ -86,6 +86,17 @@ public final class NetworkStream: ByteStream, @unchecked Sendable {
     }
 }
 
+/// Passes on the first answer and ignores later ones. Only used on one queue.
+private final class FirstAnswer: @unchecked Sendable {
+    private var continuation: CheckedContinuation<Bool, Never>?
+    init(_ continuation: CheckedContinuation<Bool, Never>) { self.continuation = continuation }
+
+    func give(_ answer: Bool) {
+        continuation?.resume(returning: answer)
+        continuation = nil
+    }
+}
+
 public enum LocalNetwork {
     /// This phone's address on the Wi-Fi.
     public static func wifiAddress() -> String? {
@@ -135,20 +146,17 @@ public enum LocalNetwork {
         let connection = NWConnection(host: NWEndpoint.Host(host), port: port, using: .tls)
         let queue = DispatchQueue(label: "remio.certificate")
         let trusted: Bool = await withCheckedContinuation { continuation in
-            var waiting = true  // Only touched on the queue.
-            func finish(_ answer: Bool) {
-                if waiting { waiting = false; continuation.resume(returning: answer) }
-            }
+            let answer = FirstAnswer(continuation)
             connection.stateUpdateHandler = { state in
                 switch state {
-                case .ready: finish(true)
-                case .waiting(.tls), .failed(.tls): finish(false)
-                case .failed, .cancelled: finish(true)
+                case .ready: answer.give(true)
+                case .waiting(.tls), .failed(.tls): answer.give(false)
+                case .failed, .cancelled: answer.give(true)
                 default: break
                 }
             }
             connection.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + 6) { finish(true) }
+            queue.asyncAfter(deadline: .now() + 6) { answer.give(true) }
         }
         connection.cancel()
         return trusted

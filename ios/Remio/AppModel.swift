@@ -26,6 +26,7 @@ final class AppModel: ObservableObject {
 
     private var statusTime = Date()
     private var connection: AdbConnection?
+    private var pending: AdbConnection?  // Still connecting, perhaps waiting for an answer on the TV.
     private var tv: Tv?
     private var connecting: Task<Void, Never>?
     private var polling: Task<Void, Never>?
@@ -125,8 +126,9 @@ final class AppModel: ObservableObject {
     private func start(host: String, port: UInt16, quietly: Bool) {
         let address = "\(host):\(port)"
         link = .connecting(address)
+        let made = AdbConnection(stream: NetworkStream(host: host, port: port))
+        pending = made
         connecting = Task {
-            let made = AdbConnection(stream: NetworkStream(host: host, port: port))
             do {
                 try await made.connect(signer: try PhoneKey()) { [weak self] in
                     Task { @MainActor in if case .connecting = self?.link { self?.link = .waitingForApproval } }
@@ -136,7 +138,7 @@ final class AppModel: ObservableObject {
                 connected(made, address: address, model: model)
             } catch {
                 if Task.isCancelled { return }
-                connecting = nil
+                (connecting, pending) = (nil, nil)
                 link = .offline
                 nextTry = Date().addingTimeInterval(12)
                 if !quietly || !toldProblem { say(error.localizedDescription, isError: true) }
@@ -146,7 +148,7 @@ final class AppModel: ObservableObject {
     }
 
     private func connected(_ made: AdbConnection, address: String, model: String) {
-        connecting = nil
+        (connecting, pending) = (nil, nil)
         connection = made
         if let index = settings.devices.firstIndex(where: { $0.address == address }) {
             if settings.devices[index].name == address, !model.isEmpty { settings.devices[index].name = model }
@@ -179,8 +181,8 @@ final class AppModel: ObservableObject {
 
     func disconnect() {
         connecting?.cancel()
-        connecting = nil
-        if let connection { Task { await connection.close() } }
+        for old in [connection, pending].compactMap({ $0 }) { Task { await old.close() } }
+        (connecting, pending) = (nil, nil)
         (connection, tv, status, link) = (nil, nil, nil, .offline)
         (apps, hiddenApps) = ([:], [:])
         (length, lengthOf, seekTarget) = (0, "", nil)
