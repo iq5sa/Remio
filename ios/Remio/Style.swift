@@ -1,19 +1,21 @@
 import SwiftUI
 import UIKit
 
-/// The same colors as the desktop app.
 extension Color {
-    static let ground = pair(0xeeeeee, 0x161618)
-    static let card = pair(0xf7f7f7, 0x1d1d20)
-    static let field = pair(0xffffff, 0x242427)
-    static let hairline = pair(0xdadada, 0x303034)
-    static let keyFill = pair(0xe1e1e1, 0x2a2a2e)
-    static let keyDown = pair(0xc6c6c6, 0x46464c)
-    static let ink = pair(0x2b2b2b, 0xf2f2f2)
-    static let onInk = pair(0xffffff, 0x161618)
-    static let quiet = pair(0x686868, 0xa3a3aa)
-    static let powerRed = pair(0xe5281c, 0xff5a4d)
-    static let errorRed = pair(0xb3261e, 0xff9b8f)
+    static let ground = pair(0xf1f2f7, 0x0e0f14)
+    static let card = pair(0xffffff, 0x1a1c24)
+    static let keyFill = pair(0xffffff, 0x20222c)
+    static let keyDown = pair(0xd9dde8, 0x3a3e4e)
+    static let hairline = pair(0xdfe2eb, 0x2c2f3b)
+    static let ink = pair(0x171a23, 0xf4f5f9)
+    static let quiet = pair(0x5c6273, 0xa2a8ba)
+    static let brand = pair(0x2f5fe0, 0x7ea2ff)
+    static let powerRed = pair(0xd92d20, 0xff6b5e)
+    static let online = pair(0x1a8f4b, 0x3ddc84)
+
+    /// The colors of the app's icon.
+    static let brandGradient = LinearGradient(colors: [Color(red: 0.18, green: 0.45, blue: 0.86), Color(red: 0.36, green: 0.26, blue: 0.70)],
+                                              startPoint: .topLeading, endPoint: .bottomTrailing)
 
     private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
         Color(UIColor { traits in
@@ -71,47 +73,21 @@ struct TouchKey<Area: Shape, Label: View>: View {
     }
 }
 
-/// A flat cell with a symbol above its name, as at the top of the remote.
-struct Cell: View {
-    let symbol: String
-    let name: String
-    var ink = Color.ink
-    var isOn = false
-    let action: () -> Void
+extension View {
+    /// Lifts a key a little off the page.
+    func raised() -> some View { shadow(color: .black.opacity(0.10), radius: 5, y: 2) }
 
-    var body: some View {
-        Button {
-            Haptic.tap()
-            action()
-        } label: {
-            VStack(spacing: 5) {
-                Image(systemName: symbol).font(.system(size: 20)).foregroundColor(ink).frame(height: 24)
-                Text(name).font(.system(size: 12)).foregroundColor(.quiet).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .frame(maxWidth: .infinity, minHeight: 58)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(CellStyle(isOn: isOn))
-        .accessibilityLabel(name)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+    func cardStyle() -> some View {
+        padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.card))
     }
 
-    private struct CellStyle: ButtonStyle {
-        let isOn: Bool
-        func makeBody(configuration: Configuration) -> some View {
-            configuration.label.background(configuration.isPressed || isOn ? Color.keyDown : .ground)
-        }
-    }
-}
-
-/// Cells in rows of three, with thin lines between them.
-struct CellGrid<Content: View>: View {
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 1), count: 3), spacing: 1) { content }
-            .padding(.vertical, 1)
-            .background(Color.hairline)
+    /// The same header on every page.
+    func pageStyle(_ title: String) -> some View {
+        navigationTitle(title)
+            .background(Color.ground.ignoresSafeArea())
+            .toolbarBackground(Color.ground, for: .navigationBar)
     }
 }
 
@@ -121,11 +97,56 @@ struct PillButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.subheadline)
-            .padding(.horizontal, 14)
-            .frame(minHeight: 36)
-            .foregroundColor(!isEnabled ? .quiet : strong ? .onInk : .ink)
-            .background(Capsule().fill(!isEnabled ? Color.keyFill : strong ? .ink : configuration.isPressed ? .keyDown : .keyFill))
-            .opacity(strong && configuration.isPressed ? 0.7 : 1)
+            .font(.subheadline.weight(.medium))
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .foregroundColor(!isEnabled ? .quiet : strong ? .white : .ink)
+            .background {
+                if strong && isEnabled {
+                    Capsule().fill(Color.brandGradient)
+                } else {
+                    Capsule().fill(configuration.isPressed ? Color.keyDown : .ground)
+                }
+            }
+            .opacity(strong && configuration.isPressed ? 0.75 : 1)
+    }
+}
+
+/// Shrinks a little while pressed, for tiles and cards.
+struct TileButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.95 : 1)
+            .opacity(configuration.isPressed ? 0.8 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
+    }
+}
+
+/// An app's first letter on its own color. The TV doesn't share its icons.
+struct AppBadge: View {
+    let package: String
+    let name: String
+    var size: CGFloat = 56
+
+    private static let known: [String: UInt32] = [
+        "com.netflix.ninja": 0xb20710, "com.google.android.youtube.tv": 0xd90000, "org.videolan.vlc": 0xc25a00,
+        "com.google.android.youtube.tvmusic": 0xb3003c, "com.spotify.tv.android": 0x14833b, "com.plexapp.android": 0x946200,
+        "com.amazon.amazonvideo.livingroom": 0x00739c, "com.disney.disneyplus": 0x113ccf, "org.xbmc.kodi": 0x0f78a0,
+        "com.android.vending": 0x01794f, "com.brouken.player": 0x5b3fb5,
+    ]
+    private static let others: [UInt32] = [0x3b5bdb, 0x7048e8, 0xae3ec9, 0xc2255c, 0xb54708, 0x2b7a3c, 0x0b7285, 0x495057]
+
+    private var color: Color {
+        // Not hashValue, which changes every time the app starts.
+        let sum = package.unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xffff }
+        let hex = Self.known[package] ?? Self.others[sum % Self.others.count]
+        return Color(red: Double(hex >> 16 & 255) / 255, green: Double(hex >> 8 & 255) / 255, blue: Double(hex & 255) / 255)
+    }
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: size * 0.26, style: .continuous).fill(color)
+            .overlay(Text(name.prefix(1).uppercased()).font(.system(size: size * 0.46, weight: .bold, design: .rounded)).foregroundColor(.white))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
     }
 }

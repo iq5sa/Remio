@@ -39,6 +39,10 @@ jobs:
   # Opens every page on the last iOS the iPhone 8 and iPhone X can run, with a pretend TV.
   screens:
     runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [iPhone-8, iPhone-X]
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -59,23 +63,28 @@ jobs:
       - name: Take pictures
         run: |
           mkdir -p screens
-          for phone in iPhone-8 iPhone-X; do
-            id=$(xcrun simctl create "$phone" "com.apple.CoreSimulator.SimDeviceType.$phone" com.apple.CoreSimulator.SimRuntime.iOS-16-4)
-            xcrun simctl bootstatus "$id" -b
-            xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Remio.app
-            for look in light dark; do
-              xcrun simctl ui "$id" appearance "$look"
-              for page in remote numbers touchpad connect extra apps send scenes device; do
-                SIMCTL_CHILD_REMIO_DEMO=$page xcrun simctl launch --terminate-running-process "$id" com.joodtools.remio
-                sleep 5
-                xcrun simctl io "$id" screenshot "screens/$phone-$look-$page.png"
-                xcrun simctl spawn "$id" launchctl list | grep -q com.joodtools.remio  # It is still running.
-              done
+          phone=${{ matrix.phone }}
+          id=$(xcrun simctl create "$phone" "com.apple.CoreSimulator.SimDeviceType.$phone" com.apple.CoreSimulator.SimRuntime.iOS-16-4)
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Remio.app
+          for look in light dark; do
+            xcrun simctl ui "$id" appearance "$look"
+            for page in remote numbers touchpad player connect apps send scenes more; do
+              SIMCTL_CHILD_REMIO_DEMO=$page xcrun simctl launch --terminate-running-process "$id" com.joodtools.remio
+              sleep 5
+              xcrun simctl io "$id" screenshot "screens/$phone-$look-$page.png"
+              xcrun simctl spawn "$id" launchctl list | grep -q com.joodtools.remio  # It is still running.
             done
-            xcrun simctl shutdown "$id"
+          done
+      - name: Put small copies in the log  # Temporary, to review the new design
+        if: always()
+        run: |
+          for file in screens/*.png; do
+            sips -s format jpeg -s formatOptions 60 --resampleWidth 375 "$file" --out small.jpg >/dev/null
+            echo "PICTURE $(basename "$file" .png) $(base64 -i small.jpg | tr -d '\n')"
           done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screens
+          name: screens-${{ matrix.phone }}
           path: screens

@@ -2,7 +2,7 @@
 import Foundation
 import RemioKit
 
-/// Start a debug build with REMIO_DEMO=remote, numbers, touchpad, connect or the name of a page, to see the screens without a TV.
+/// Start a debug build with REMIO_DEMO=remote, numbers, touchpad, player, connect, or a page, to see the screens without a TV.
 enum Demo {
     static let page = ProcessInfo.processInfo.environment["REMIO_DEMO"]
 }

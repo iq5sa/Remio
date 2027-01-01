@@ -1,108 +1,63 @@
 import RemioKit
 import SwiftUI
 
-enum Page: String, Hashable, CaseIterable {
-    case extra, apps, send, scenes, device
-
-    var title: String {
-        switch self {
-        case .extra: return "Extra buttons"
-        case .apps: return "Apps"
-        case .send: return "Type & send"
-        case .scenes: return "Scenes"
-        case .device: return "TV details"
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .extra: return "ellipsis.circle"
-        case .apps: return "square.grid.2x2"
-        case .send: return "keyboard"
-        case .scenes: return "wand.and.stars"
-        case .device: return "info.circle"
-        }
-    }
+enum Page: String, Hashable {
+    case remote, apps, send, scenes, more
 }
 
 struct RootView: View {
     @EnvironmentObject private var model: AppModel
-    @State private var pages: [Page] = []
+    @State private var page = Page.remote
     @State private var choosingTv = false
+    @State private var playerOpen = false
     @State private var greeted = false
 
     var body: some View {
-        VStack(spacing: 0) {
-            NavigationStack(path: $pages) {
-                RemoteView(pages: $pages)
-                    .toolbar { toolbar }
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbarBackground(Color.ground, for: .navigationBar)
-                    .toolbarBackground(.visible, for: .navigationBar)
-                    .navigationDestination(for: Page.self) { page in
-                        Group {
-                            switch page {
-                            case .extra: ExtraView(pages: $pages)
-                            case .apps: AppsView()
-                            case .send: SendView()
-                            case .scenes: ScenesView()
-                            case .device: DeviceView()
-                            }
-                        }
-                        .navigationTitle(page.title)
-                        .background(Color.ground.ignoresSafeArea())
-                        .toolbarBackground(Color.ground, for: .navigationBar)
-                        .toolbarBackground(.visible, for: .navigationBar)
-                    }
-            }
-            NowPlayingBar()
+        TabView(selection: $page) {
+            RemoteView(page: $page, choosingTv: $choosingTv)
+                .safeAreaInset(edge: .bottom, spacing: 0) { player }
+                .tabItem { Label("Remote", systemImage: "appletvremote.gen4.fill") }.tag(Page.remote)
+            NavigationStack { AppsView().safeAreaInset(edge: .bottom, spacing: 0) { player } }
+                .tabItem { Label("Apps", systemImage: "square.grid.2x2.fill") }.tag(Page.apps)
+            NavigationStack { SendView() }
+                .tabItem { Label("Type", systemImage: "keyboard.fill") }.tag(Page.send)
+            NavigationStack { ScenesView() }
+                .tabItem { Label("Scenes", systemImage: "wand.and.stars") }.tag(Page.scenes)
+            NavigationStack { MoreView(choosingTv: $choosingTv) }
+                .tabItem { Label("More", systemImage: "ellipsis.circle.fill") }.tag(Page.more)
         }
-        .background(Color.card.ignoresSafeArea())
-        .overlay(alignment: .top) { NoteView().padding(.top, 50) }
+        .overlay(alignment: .top) { NoteView().padding(.top, 54) }
         .sheet(isPresented: $choosingTv) { ConnectView().preferredColorScheme(model.settings.look.scheme) }
+        .sheet(isPresented: $playerOpen) { PlayerSheet().preferredColorScheme(model.settings.look.scheme) }
         .onAppear {
             #if DEBUG
-            if let page = Demo.page {
-                model.showDemo()
-                pages = Page(rawValue: page).map { [$0] } ?? []
-                model.settings.touchpad = page == "touchpad"
-                choosingTv = page == "connect"
-                greeted = true
-            }
+            if let demo = Demo.page { return show(demo: demo) }
             #endif
             if !greeted, model.settings.devices.isEmpty { choosingTv = true }
             greeted = true
         }
     }
 
-    @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .principal) {
-            Button { choosingTv = true } label: {
-                HStack(spacing: 5) {
-                    Text(model.heading).lineLimit(1)
-                    Image(systemName: "chevron.down").font(.caption2)
-                }
-                .font(.headline)
-                .foregroundColor(model.isOnline ? .ink : .errorRed)
+    private var player: some View {
+        PlayerBar { playerOpen = true }.padding(.horizontal, 12).padding(.bottom, 8)
+    }
+
+    #if DEBUG
+    private func show(demo: String) {
+        guard !greeted else { return }
+        greeted = true
+        model.showDemo()
+        model.settings.touchpad = demo == "touchpad"
+        page = Page(rawValue: demo) ?? .remote
+        choosingTv = demo == "connect"
+        if demo == "player" {
+            Task {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)  // Once the pretend TV has answered
+                playerOpen = true
             }
-            .accessibilityHint("Choose a TV")
-        }
-        ToolbarItem(placement: .navigationBarTrailing) {
-            Menu {
-                ForEach(Page.allCases.filter { $0 != .extra }, id: \.self) { page in
-                    Button { pages = [page] } label: { Label(page.title, systemImage: page.symbol) }
-                }
-                Divider()
-                Button { choosingTv = true } label: { Label("Choose a TV", systemImage: "tv") }
-                Picker("Look", selection: $model.settings.look) {
-                    ForEach(Look.allCases, id: \.self) { Text($0.name) }
-                }
-            } label: {
-                Image(systemName: "ellipsis").frame(width: 32, height: 32).contentShape(Rectangle())
-            }
-            .accessibilityLabel("Apps, scenes and more")
         }
     }
+    #endif
 }
 
 /// A short message that goes away by itself, or when tapped.
@@ -112,16 +67,19 @@ struct NoteView: View {
     var body: some View {
         ZStack {
             if let note = model.note {
-                Text(note.text)
-                    .font(.subheadline)
-                    .multilineTextAlignment(.center)
-                    .foregroundColor(note.isError ? .white : .onInk)
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, 10)
-                    .background(RoundedRectangle(cornerRadius: 18).fill(note.isError ? Color(red: 0.7, green: 0.15, blue: 0.12) : .ink))
-                    .padding(.horizontal, 24)
-                    .onTapGesture { model.dismissNote() }
-                    .transition(.opacity)
+                HStack(spacing: 10) {
+                    Image(systemName: note.isError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
+                        .foregroundColor(note.isError ? .powerRed : .brand)
+                    Text(note.text).font(.subheadline).foregroundColor(.ink)
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+                .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.card))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Color.hairline))
+                .shadow(color: .black.opacity(0.2), radius: 12, y: 4)
+                .padding(.horizontal, 20)
+                .onTapGesture { model.dismissNote() }
+                .transition(.opacity)
             }
         }
         .animation(.easeOut(duration: 0.2), value: model.note)

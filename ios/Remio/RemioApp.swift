@@ -10,7 +10,7 @@ struct RemioApp: App {
             RootView()
                 .environmentObject(model)
                 .preferredColorScheme(model.settings.look.scheme)
-                .tint(.ink)
+                .tint(.brand)
         }
         .onChange(of: phase) { model.phaseChanged(active: $0 == .active, background: $0 == .background) }
     }
