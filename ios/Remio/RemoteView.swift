@@ -12,9 +12,10 @@ struct RemoteView: View {
     var body: some View {
         GeometryReader { room in
             let column = max(0, (room.size.width - 40 - space * 3) / 4)
-            let strip: CGFloat = model.favorites.isEmpty || room.size.height < 540 ? 0 : 54
+            let tall = room.size.height > 620
+            let tile: CGFloat = tall ? 78 : 68, small: CGFloat = tall ? 50 : 44, player: CGFloat = tall ? 80 : 72
             // The pad gets what the other blocks leave, so that everything fits on an iPhone 8.
-            let pad = min(290, max(150, room.size.height - 56 - 68 - 44 - 72 - strip - space * 3 - 26))
+            let pad = min(330, max(150, room.size.height - 56 - tile - small - player - space * 3 - 26))
             VStack(spacing: 0) {
                 header
                 Spacer(minLength: 6)
@@ -24,16 +25,12 @@ struct RemoteView: View {
                         VolumeKey().frame(width: column)
                     }
                     .frame(height: pad)
-                    tiles.frame(height: 68)
-                    smallKeys.frame(height: 44)
-                    PlayerCard(open: openPlayer).frame(height: 72)
+                    tiles.frame(height: tile)
+                    smallKeys.frame(height: small)
+                    PlayerCard(open: openPlayer).frame(height: player)
                 }
                 .padding(.horizontal, 20)
                 Spacer(minLength: 10)
-                if strip > 0 {
-                    favorites.frame(height: strip)
-                    Spacer(minLength: 10)
-                }
             }
             .frame(width: room.size.width, height: room.size.height)
         }
@@ -108,21 +105,6 @@ struct RemoteView: View {
                 showsNumbers = false
             }
             SmallKey(name: "Input source", symbol: "rectangle.on.rectangle") { model.press(.source) }
-        }
-    }
-
-    private var favorites: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-                ForEach(model.favorites, id: \.self) { package in
-                    let name = model.settings.appName(package)
-                    Button { model.launch(package) } label: { AppBadge(package: package, name: name, size: 54) }
-                        .buttonStyle(TileButtonStyle())
-                        .accessibilityLabel(name)
-                        .accessibilityHint("Opens on the TV")
-                }
-            }
-            .padding(.horizontal, 20)
         }
     }
 }
