@@ -1,0 +1,68 @@
+name: iPhone app
+
+on:
+  push:
+    paths: ["ios/**", "helper/joodmedia.jar", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["ios/**", "helper/joodmedia.jar", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the TV code
+        run: swift test --package-path ios/RemioKit
+      - name: Build for iPhone
+        run: |
+          xcodebuild -project ios/Remio.xcodeproj -scheme Remio -configuration Release -sdk iphoneos \
+            -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          test "$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' build/Build/Products/Release-iphoneos/Remio.app/Info.plist)" = 16.0
+          mkdir -p out/Payload
+          cp -R build/Build/Products/Release-iphoneos/Remio.app out/Payload/
+          cd out && zip -qry Remio-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Remio-unsigned-ipa
+          path: out/Remio-unsigned.ipa
+
+  # Opens every page on the last iOS the iPhone 8 and iPhone X can run, with a pretend TV.
+  screens:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get the iOS 16 simulator
+        run: xcodebuild -downloadPlatform iOS -buildVersion 16.4
+      - name: Build for the simulator
+        run: |
+          xcodebuild -project ios/Remio.xcodeproj -scheme Remio -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build build
+      - name: Take pictures
+        run: |
+          mkdir -p screens
+          for phone in iPhone-8 iPhone-X; do
+            id=$(xcrun simctl create "$phone" "com.apple.CoreSimulator.SimDeviceType.$phone" com.apple.CoreSimulator.SimRuntime.iOS-16-4)
+            xcrun simctl bootstatus "$id" -b
+            xcrun simctl install "$id" build/Build/Products/Debug-iphonesimulator/Remio.app
+            for look in light dark; do
+              xcrun simctl ui "$id" appearance "$look"
+              for page in remote extra apps send scenes device; do
+                SIMCTL_CHILD_REMIO_DEMO=$page xcrun simctl launch --terminate-running-process "$id" com.joodtools.remio
+                sleep 5
+                xcrun simctl io "$id" screenshot "screens/$phone-$look-$page.png"
+                xcrun simctl spawn "$id" launchctl list | grep -q com.joodtools.remio  # It is still running.
+              done
+            done
+            xcrun simctl shutdown "$id"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screens
+          path: screens

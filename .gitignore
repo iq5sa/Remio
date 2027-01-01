@@ -32,3 +32,8 @@ Thumbs.db
 
 # The packaging recipe is part of the source
 !packaging/*.spec
+
+# Swift and Xcode
+.build/
+.swiftpm/
+xcuserdata/
