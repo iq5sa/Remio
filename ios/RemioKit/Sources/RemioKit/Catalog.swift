@@ -2,7 +2,7 @@ import Foundation
 
 public enum Key: Int, Sendable, CaseIterable {
     case home = 3, back = 4, up = 19, down = 20, left = 21, right = 22, ok = 23, volumeUp = 24, volumeDown = 25
-    case power = 26, enter = 66, delete = 67, menu = 82, mute = 164, channelUp = 166, channelDown = 167
+    case power = 26, enter = 66, delete = 67, menu = 82, mute = 164
     case subtitles = 175, settings = 176, source = 178, assistant = 219, sleep = 223, wake = 224
     case num0 = 7, num1, num2, num3, num4, num5, num6, num7, num8, num9
 

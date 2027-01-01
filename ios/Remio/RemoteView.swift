@@ -100,9 +100,7 @@ struct RemoteView: View {
     }
 
     private var smallKeys: some View {
-        HStack(spacing: 8) {
-            SmallKey(name: "Channel down", text: "CH\u{2212}", repeats: true) { model.press(.channelDown) }
-            SmallKey(name: "Channel up", text: "CH+", repeats: true) { model.press(.channelUp) }
+        HStack(spacing: space) {
             SmallKey(name: "Menu", symbol: "line.3.horizontal") { model.press(.menu) }
             SmallKey(name: "Numbers", text: "123", isOn: showsNumbers) { showsNumbers.toggle() }
             SmallKey(name: "Touchpad", symbol: "hand.draw.fill", isOn: model.settings.touchpad && !showsNumbers) {
@@ -156,11 +154,10 @@ private struct SmallKey: View {
     var symbol = ""
     var text = ""
     var isOn = false
-    var repeats = false
     let action: () -> Void
 
     var body: some View {
-        TouchKey(name: name, repeats: repeats, area: Rectangle(), action: action) { isDown in
+        TouchKey(name: name, area: Rectangle(), action: action) { isDown in
             Group {
                 if symbol.isEmpty {
                     Text(text).font(.system(size: 14, weight: .bold, design: .rounded))
