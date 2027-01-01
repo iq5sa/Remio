@@ -33,8 +33,8 @@ struct ScenesView: View {
     private func card(_ scene: TvScene) -> some View {
         Button { model.act("\(scene.name) is on", busy: "Starting \(scene.name)…") { try await $0.run(scene) } } label: {
             VStack(alignment: .leading, spacing: 4) {
-                Image(systemName: symbol(scene)).font(.system(size: 17, weight: .semibold)).foregroundColor(.white)
-                    .frame(width: 40, height: 40).background(Circle().fill(Color.brandGradient))
+                Image(systemName: symbol(scene)).font(.system(size: 17, weight: .semibold)).foregroundColor(.onStrong)
+                    .frame(width: 40, height: 40).background(Circle().fill(Color.strong))
                 Spacer(minLength: 6)
                 Text(scene.name).font(.headline).foregroundColor(.ink).lineLimit(1)
                 Text(summary(scene)).font(.caption).foregroundColor(.quiet).lineLimit(2).multilineTextAlignment(.leading)
@@ -112,6 +112,7 @@ private struct SceneEditor: View {
                     }
                 }
             }
+            .remioList()
             .toggleStyle(SwitchToggleStyle(tint: .green))
             .navigationTitle("Scene")
             .navigationBarTitleDisplayMode(.inline)

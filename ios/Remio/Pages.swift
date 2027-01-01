@@ -3,7 +3,7 @@ import SwiftUI
 
 extension View {
     /// A list in the app's own colors.
-    func remioList() -> some View { scrollContentBackground(.hidden).background(Color.ground) }
+    func remioList() -> some View { scrollContentBackground(.hidden).background(Glow()) }
 }
 
 // MARK: - Type & send

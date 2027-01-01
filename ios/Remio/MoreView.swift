@@ -74,9 +74,9 @@ struct MoreView: View {
     private var tvCard: some View {
         Button { choosingTv = true } label: {
             HStack(spacing: 14) {
-                Image(systemName: "tv").font(.system(size: 20, weight: .medium)).foregroundColor(.white)
+                Image(systemName: "tv").font(.system(size: 20, weight: .medium)).foregroundColor(.onStrong)
                     .frame(width: 48, height: 48)
-                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.brandGradient))
+                    .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.strong))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(model.heading).font(.headline).foregroundColor(.ink).lineLimit(1)
                     Text(model.isOnline ? "Connected" : "Tap to choose a TV").font(.subheadline)
@@ -101,7 +101,7 @@ struct MoreView: View {
                 Text(name).font(.caption).foregroundColor(.ink).lineLimit(1).minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, minHeight: 80)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.card))
+            .background(Glass(outline: RoundedRectangle(cornerRadius: 22, style: .continuous)))
         }
         .buttonStyle(TileButtonStyle())
     }

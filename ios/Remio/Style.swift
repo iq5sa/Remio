@@ -1,28 +1,74 @@
 import SwiftUI
 import UIKit
 
+/// Glass over a purple and blue glow.
 extension Color {
-    static let ground = pair(0xf1f2f7, 0x0e0f14)
-    static let card = pair(0xffffff, 0x1a1c24)
-    static let keyFill = pair(0xffffff, 0x20222c)
-    static let keyDown = pair(0xd9dde8, 0x3a3e4e)
-    static let hairline = pair(0xdfe2eb, 0x2c2f3b)
-    static let ink = pair(0x171a23, 0xf4f5f9)
-    static let quiet = pair(0x5c6273, 0xa2a8ba)
-    static let brand = pair(0x2f5fe0, 0x7ea2ff)
-    static let powerRed = pair(0xd92d20, 0xff6b5e)
-    static let online = pair(0x1a8f4b, 0x3ddc84)
+    static let ground = pair(0xece8fb, 0x150f2e)
+    static let solid = pair(0xffffff, 0x2b2152)  // For messages, which lie over other things
+    static let card = pair(0xffffff, 0xffffff, 0.62, 0.12)
+    static let keyTop = pair(0xffffff, 0xffffff, 0.85, 0.22)
+    static let keyBottom = pair(0xffffff, 0xffffff, 0.50, 0.08)
+    static let keyDown = pair(0x4b2fc4, 0xffffff, 0.22, 0.36)
+    static let hairline = pair(0xffffff, 0xffffff, 0.95, 0.24)
+    static let track = pair(0x1d1440, 0xffffff, 0.14, 0.22)
+    static let ink = pair(0x1d1440, 0xffffff)
+    static let quiet = pair(0x554c78, 0xffffff, 1, 0.74)
+    static let brand = pair(0x4b2fc4, 0xd3c8ff)
+    static let strong = pair(0x4b2fc4, 0xffffff)  // OK, play and whatever is switched on
+    static let onStrong = pair(0xffffff, 0x2a1a6b)
+    static let powerRed = pair(0xc9241a, 0xff9d94)
+    static let online = pair(0x12703a, 0x6ff0a8)
+    static let glowPurple = pair(0xb79bff, 0x7a3cff, 0.75, 0.85)
+    static let glowBlue = pair(0x86cdf5, 0x0a8fd8, 0.75, 0.75)
 
-    /// The colors of the app's icon.
-    static let brandGradient = LinearGradient(colors: [Color(red: 0.18, green: 0.45, blue: 0.86), Color(red: 0.36, green: 0.26, blue: 0.70)],
-                                              startPoint: .topLeading, endPoint: .bottomTrailing)
-
-    private static func pair(_ light: UInt32, _ dark: UInt32) -> Color {
+    private static func pair(_ light: UInt32, _ dark: UInt32, _ lightAlpha: CGFloat = 1, _ darkAlpha: CGFloat = 1) -> Color {
         Color(UIColor { traits in
-            let hex = traits.userInterfaceStyle == .dark ? dark : light
+            let isDark = traits.userInterfaceStyle == .dark, hex = isDark ? dark : light
             return UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
-                           blue: CGFloat(hex & 255) / 255, alpha: 1)
+                           blue: CGFloat(hex & 255) / 255, alpha: isDark ? darkAlpha : lightAlpha)
         })
+    }
+}
+
+/// The glow behind every page.
+struct Glow: View {
+    var body: some View {
+        GeometryReader { room in
+            let size = max(room.size.width, room.size.height) * 0.9
+            ZStack {
+                Color.ground
+                spot(.glowPurple, size).position(x: room.size.width * 0.95, y: room.size.height * 0.12)
+                spot(.glowBlue, size).position(x: room.size.width * 0.05, y: room.size.height * 0.90)
+            }
+        }
+        .clipped()
+        .ignoresSafeArea()
+        .accessibilityHidden(true)
+    }
+
+    /// A gradient looks like a blur here, and is much easier to draw.
+    private func spot(_ color: Color, _ size: CGFloat) -> some View {
+        Circle().fill(RadialGradient(colors: [color, color.opacity(0)], center: .center, startRadius: 0, endRadius: size / 2))
+            .frame(width: size, height: size)
+    }
+}
+
+/// A see-through key with a bright edge.
+struct Glass<Outline: InsettableShape>: View {
+    let outline: Outline
+    var isDown = false
+    var isOn = false
+
+    var body: some View {
+        ZStack {
+            if isOn {
+                outline.fill(Color.strong)
+            } else {
+                outline.fill(LinearGradient(colors: [.keyTop, .keyBottom], startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+            if isDown { outline.fill(Color.keyDown) }
+            outline.strokeBorder(Color.hairline, lineWidth: 1)
+        }
     }
 }
 
@@ -74,20 +120,17 @@ struct TouchKey<Area: Shape, Label: View>: View {
 }
 
 extension View {
-    /// Lifts a key a little off the page.
-    func raised() -> some View { shadow(color: .black.opacity(0.10), radius: 5, y: 2) }
-
     func cardStyle() -> some View {
         padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color.card))
+            .background(Glass(outline: RoundedRectangle(cornerRadius: 24, style: .continuous)))
     }
 
-    /// The same header on every page.
+    /// The same header on every page, and room for the tabs.
     func pageStyle(_ title: String) -> some View {
         navigationTitle(title)
-            .background(Color.ground.ignoresSafeArea())
-            .toolbarBackground(Color.ground, for: .navigationBar)
+            .safeAreaInset(edge: .bottom, spacing: 0) { Color.clear.frame(height: Dock.room) }
+            .background(Glow())
     }
 }
 
@@ -100,14 +143,8 @@ struct PillButtonStyle: ButtonStyle {
             .font(.subheadline.weight(.medium))
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
-            .foregroundColor(!isEnabled ? .quiet : strong ? .white : .ink)
-            .background {
-                if strong && isEnabled {
-                    Capsule().fill(Color.brandGradient)
-                } else {
-                    Capsule().fill(configuration.isPressed ? Color.keyDown : .ground)
-                }
-            }
+            .foregroundColor(!isEnabled ? .quiet : strong ? .onStrong : .ink)
+            .background(Glass(outline: Capsule(), isDown: configuration.isPressed, isOn: strong && isEnabled))
             .opacity(strong && configuration.isPressed ? 0.75 : 1)
     }
 }

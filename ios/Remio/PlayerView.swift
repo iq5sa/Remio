@@ -27,62 +27,62 @@ extension AppModel {
     var canSeek: Bool { status?.media != nil && length > 0 }
 }
 
-/// What is on, above the tabs. Tap it for the whole player.
-struct PlayerBar: View {
+/// What is on, at the top of the remote. Tap it for the whole player.
+struct PlayerCard: View {
     @EnvironmentObject private var model: AppModel
     let open: () -> Void
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { now in
             let text = model.nowPlaying(at: now.date)
-            HStack(spacing: 4) {
-                Button(action: open) {
-                    HStack(spacing: 11) {
-                        badge
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(text.title).font(.subheadline.weight(.semibold)).foregroundColor(.ink)
-                            if !text.detail.isEmpty { Text(text.detail).font(.caption.monospacedDigit()).foregroundColor(.quiet) }
+            VStack(spacing: 9) {
+                HStack(spacing: 4) {
+                    Button(action: open) {
+                        HStack(spacing: 11) {
+                            badge
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(text.title).font(.headline).foregroundColor(.ink)
+                                if !text.detail.isEmpty { Text(text.detail).font(.caption.monospacedDigit()).foregroundColor(.quiet) }
+                            }
+                            .lineLimit(1)
+                            Spacer(minLength: 0)
                         }
-                        .lineLimit(1)
-                        Spacer(minLength: 0)
+                        .contentShape(Rectangle())
                     }
-                    .contentShape(Rectangle())
-                }
-                .disabled(model.status?.media == nil)
-                .accessibilityHint("Opens the player")
-                if model.status?.media != nil {
-                    if model.canSeek { button("gobackward.30", "Back 30 seconds") { model.jump(-30) } }
-                    button(model.isPlaying ? "pause.fill" : "play.fill", model.isPlaying ? "Pause" : "Play") {
-                        model.act { try await $0.media(.playPause) }
+                    .disabled(model.status?.media == nil)
+                    .accessibilityHint("Opens the player")
+                    if model.status?.media != nil {
+                        if model.canSeek { button("gobackward.30", "Back 30 seconds") { model.jump(-30) } }
+                        button(model.isPlaying ? "pause.fill" : "play.fill", model.isPlaying ? "Pause" : "Play") {
+                            model.act { try await $0.media(.playPause) }
+                        }
                     }
                 }
-            }
-            .padding(.leading, 10)
-            .padding(.trailing, 6)
-            .frame(height: 60)
-            .background(Color.card)
-            .overlay(alignment: .bottomLeading) {
                 if model.canSeek {
                     GeometryReader { room in
-                        Color.brand.frame(width: room.size.width * CGFloat(model.position(at: now.date)) / CGFloat(max(1, model.length)))
+                        Capsule().fill(Color.track)
+                        Capsule().fill(Color.strong)
+                            .frame(width: room.size.width * CGFloat(model.position(at: now.date)) / CGFloat(max(1, model.length)))
                     }
-                    .frame(height: 3)
+                    .frame(height: 5)
                     .accessibilityHidden(true)
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
-            .raised()
+            .padding(.leading, 14)
+            .padding(.trailing, 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Glass(outline: RoundedRectangle(cornerRadius: 26, style: .continuous)))
         }
     }
 
     @ViewBuilder private var badge: some View {
         let package = model.status?.media?.package ?? model.status?.app ?? ""
         if package.isEmpty || model.status?.awake == false {
-            Image(systemName: model.status?.awake == false ? "moon.fill" : "tv").foregroundColor(.quiet)
-                .frame(width: 40, height: 40)
-                .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Color.ground))
+            Image(systemName: model.status?.awake == false ? "moon.fill" : "tv").foregroundColor(.ink)
+                .frame(width: 46, height: 46)
+                .background(Glass(outline: RoundedRectangle(cornerRadius: 13, style: .continuous)))
         } else {
-            AppBadge(package: package, name: model.settings.appName(package), size: 40)
+            AppBadge(package: package, name: model.settings.appName(package), size: 46)
         }
     }
 
@@ -137,7 +137,7 @@ struct PlayerSheet: View {
             .padding(24)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(Color.card.ignoresSafeArea())
+        .background(Glow())
         .presentationDetents([.height(370)])
         .presentationDragIndicator(.visible)
         .alert("Go to a time", isPresented: $asksTime) {
@@ -186,8 +186,8 @@ struct PlayerSheet: View {
                 Haptic.tap()
                 model.act { try await $0.media(.playPause) }
             } label: {
-                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 26)).foregroundColor(.white)
-                    .frame(width: 68, height: 68).background(Circle().fill(Color.brandGradient))
+                Image(systemName: model.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 26)).foregroundColor(.onStrong)
+                    .frame(width: 68, height: 68).background(Circle().fill(Color.strong))
             }
             .buttonStyle(TileButtonStyle())
             .accessibilityLabel(model.isPlaying ? "Pause" : "Play")

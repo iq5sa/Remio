@@ -5,17 +5,19 @@ struct RemoteView: View {
     @EnvironmentObject private var model: AppModel
     @Binding var page: Page
     @Binding var choosingTv: Bool
+    let openPlayer: () -> Void
     @State private var showsNumbers = false
 
     var body: some View {
         GeometryReader { room in
-            let small = room.size.height < 520, gap: CGFloat = small ? 10 : 16
-            let lower: CGFloat = small ? 124 : 148
-            let strip: CGFloat = model.favorites.isEmpty ? 0 : 44
-            // The pad gets what the rest leaves, so that everything fits on an iPhone 8.
-            let pad = min(room.size.width - 40, 320, max(150, room.size.height - 52 - lower - strip - gap * 4))
+            let small = room.size.height < 620, gap: CGFloat = small ? 10 : 16
+            let card: CGFloat = 92, lower: CGFloat = small ? 124 : 144
+            // Favorites only where the other keys leave room, so not on an iPhone 8.
+            let strip: CGFloat = model.favorites.isEmpty || small ? 0 : 44
+            let pad = min(room.size.width - 40, 300, max(150, room.size.height - 52 - card - lower - strip - gap * 4.5))
             VStack(spacing: 0) {
                 header
+                PlayerCard(open: openPlayer).frame(height: card).padding(.horizontal, 20).padding(.top, gap / 2)
                 Spacer(minLength: gap)
                 padArea(pad)
                 Spacer(minLength: gap)
@@ -28,7 +30,7 @@ struct RemoteView: View {
             }
             .frame(width: room.size.width, height: room.size.height)
         }
-        .background(Color.ground.ignoresSafeArea())
+        .background(Glow())
         #if DEBUG
         .onAppear { if Demo.page == "numbers" { showsNumbers = true } }
         #endif
@@ -122,7 +124,7 @@ struct RemoteView: View {
                         .padding(.leading, 8)
                         .padding(.trailing, 14)
                         .frame(height: 44)
-                        .background(Capsule().fill(Color.keyFill))
+                        .background(Glass(outline: Capsule()))
                     }
                     .buttonStyle(TileButtonStyle())
                     .accessibilityHint("Opens on the TV")
@@ -145,8 +147,8 @@ private struct SmallKey: View {
     var body: some View {
         TouchKey(name: name, area: Circle(), action: action) { isDown in
             ZStack {
-                Circle().fill(isOn ? Color.brand : isDown ? .keyDown : .keyFill).raised()
-                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundColor(isOn ? .ground : ink)
+                Glass(outline: Circle(), isDown: isDown, isOn: isOn)
+                Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).foregroundColor(isOn ? .onStrong : ink)
             }
             .frame(width: 46, height: 46)
         }
@@ -166,9 +168,9 @@ private struct WideKey: View {
                 Image(systemName: symbol).font(.system(size: 18, weight: .semibold)).frame(height: 22)
                 Text(name).font(.system(size: 11, weight: .medium)).opacity(0.75).lineLimit(1)
             }
-            .foregroundColor(isOn ? .ground : .ink)
+            .foregroundColor(isOn ? .onStrong : .ink)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(isOn ? Color.brand : isDown ? .keyDown : .keyFill).raised())
+            .background(Glass(outline: RoundedRectangle(cornerRadius: 22, style: .continuous), isDown: isDown, isOn: isOn))
         }
     }
 }
@@ -195,13 +197,13 @@ private struct Rocker: View {
             .accessibilityHidden(true)
         }
         .clipShape(Capsule())
-        .background(Capsule().fill(Color.keyFill).raised())
+        .background(Glass(outline: Capsule()))
         .frame(width: 70)
     }
 
     private func half(_ end: End, _ edge: Alignment) -> some View {
         TouchKey(name: end.name, repeats: true, area: Rectangle(), action: { model.press(end.key) }) { isDown in
-            (isDown ? Color.keyDown : .keyFill)
+            (isDown ? Color.keyDown : .clear)
                 .overlay(alignment: edge) {
                     Image(systemName: end.symbol).font(.system(size: 19, weight: .semibold)).foregroundColor(.ink).frame(height: 46)
                 }
@@ -240,25 +242,23 @@ private struct Ring: View {
         GeometryReader { room in
             let side = min(room.size.width, room.size.height), reach = side * 0.37
             ZStack {
-                Circle().fill(Color.keyFill).raised()
+                Glass(outline: Circle())
                 ForEach(Ring.parts) { part in
                     let quarter = Quarter(middle: .degrees(part.angle))
                     TouchKey(name: part.id, repeats: true, area: quarter, action: { model.press(part.key) }) { isDown in
-                        quarter.fill(isDown ? Color.keyDown : .keyFill)
+                        quarter.fill(isDown ? Color.keyDown : .clear)
                             .overlay(Image(systemName: "chevron.\(part.id.lowercased())")
                                 .font(.system(size: side * 0.08, weight: .bold)).foregroundColor(.ink)
                                 .offset(x: part.x * reach, y: part.y * reach))
                     }
                 }
                 TouchKey(name: "OK", area: Circle(), action: { model.press(.ok) }) { isDown in
-                    Circle().fill(Color.brandGradient)
-                        .overlay(Circle().fill(Color.black.opacity(isDown ? 0.25 : 0)))
-                        .overlay(Text("OK").font(.system(size: side * 0.1, weight: .bold, design: .rounded)).foregroundColor(.white))
+                    Circle().fill(Color.strong)
+                        .overlay(Circle().fill(Color.black.opacity(isDown ? 0.2 : 0)))
+                        .overlay(Text("OK").font(.system(size: side * 0.1, weight: .bold, design: .rounded)).foregroundColor(.onStrong))
                         .scaleEffect(isDown ? 0.96 : 1)
                 }
                 .frame(width: side * 0.42, height: side * 0.42)
-                .padding(side * 0.03)
-                .background(Circle().fill(Color.ground))
             }
             .frame(width: side, height: side)
             .position(x: room.size.width / 2, y: room.size.height / 2)
@@ -273,7 +273,7 @@ private struct Touchpad: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 32, style: .continuous)
-        shape.fill(Color.keyFill).raised()
+        Glass(outline: shape)
             .overlay {
                 VStack(spacing: 8) {
                     Image(systemName: "hand.draw").font(.title2)
@@ -316,7 +316,7 @@ private struct NumberPad: View {
                 let row = digit == 0 ? 3 : (digit - 1) / 3, column = digit == 0 ? 1 : (digit - 1) % 3
                 TouchKey(name: "\(digit)", area: Circle(), action: { model.press(.digit(digit)) }) { isDown in
                     ZStack {
-                        Circle().fill(isDown ? Color.keyDown : .keyFill).raised()
+                        Glass(outline: Circle(), isDown: isDown)
                         Text("\(digit)").font(.system(size: side * 0.42, weight: .semibold, design: .rounded)).foregroundColor(.ink)
                     }
                 }
