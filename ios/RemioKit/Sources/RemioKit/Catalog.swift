@@ -47,6 +47,11 @@ public enum Catalog {
     public static let just = "com.brouken.player"
     public static let youtube = "com.google.android.youtube.tv"
 
+    /// Lets iPhones mirror to TVs that can't do it themselves. From the Play Store.
+    public static let airPlayReceiver = "io.github.jqssun.airplay"
+    /// Apps that show an iPhone's screen, the TV's own one first.
+    static let receivers = ["com.realtek.airplay2", airPlayReceiver]
+
     /// Hiding these can make the TV hard to use.
     static let keepShown: Set = ["com.android.tv.settings", "com.android.settings", "com.android.vending",
                                  "com.google.android.gms", "com.realtek.tv"]
@@ -72,6 +77,7 @@ public enum Catalog {
         "com.google.android.apps.tv.launcherx": "Home screen",
         "com.realtek.tv": "Live TV",
         "com.realtek.airplay2": "AirPlay",
+        airPlayReceiver: "AirPlay Receiver",
         "com.tcl.browser": "Browser",
         "com.creative.fastscreen.tv": "Fast Screen",
         "com.apps.usbmediaplayer": "USB Media Player",

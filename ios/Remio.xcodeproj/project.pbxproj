@@ -9,17 +9,49 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000001 /* RemioKit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000002 /* RemioKit */; };
 		A10000000000000000000003 /* joodmedia.jar in Resources */ = {isa = PBXBuildFile; fileRef = A10000000000000000000004 /* joodmedia.jar */; };
+		A20000000000000000000001 /* RemioKit in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000002 /* RemioKit */; };
+		A20000000000000000000003 /* RemioCast.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A20000000000000000000004 /* RemioCast.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A2000000000000000000000C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A1000000000000000000000D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A20000000000000000000008;
+			remoteInfo = RemioCast;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A2000000000000000000000E /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A20000000000000000000003 /* RemioCast.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000004 /* joodmedia.jar */ = {isa = PBXFileReference; lastKnownFileType = archive.jar; name = joodmedia.jar; path = ../helper/joodmedia.jar; sourceTree = SOURCE_ROOT; };
 		A10000000000000000000005 /* Remio.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Remio.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000000000000000000004 /* RemioCast.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = RemioCast.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000006 /* Remio */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = Remio;
+			sourceTree = "<group>";
+		};
+		A20000000000000000000005 /* RemioCast */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = RemioCast;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -33,6 +65,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A20000000000000000000006 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000001 /* RemioKit in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -40,6 +80,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000006 /* Remio */,
+				A20000000000000000000005 /* RemioCast */,
 				A10000000000000000000004 /* joodmedia.jar */,
 				A10000000000000000000009 /* Products */,
 			);
@@ -49,6 +90,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000005 /* Remio.app */,
+				A20000000000000000000004 /* RemioCast.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -63,10 +105,12 @@
 				A1000000000000000000000B /* Sources */,
 				A10000000000000000000007 /* Frameworks */,
 				A1000000000000000000000C /* Resources */,
+				A2000000000000000000000E /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A2000000000000000000000D /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000006 /* Remio */,
@@ -78,6 +122,28 @@
 			productName = Remio;
 			productReference = A10000000000000000000005 /* Remio.app */;
 			productType = "com.apple.product-type.application";
+		};
+		A20000000000000000000008 /* RemioCast */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A20000000000000000000009 /* Build configuration list for PBXNativeTarget "RemioCast" */;
+			buildPhases = (
+				A20000000000000000000007 /* Sources */,
+				A20000000000000000000006 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A20000000000000000000005 /* RemioCast */,
+			);
+			name = RemioCast;
+			packageProductDependencies = (
+				A20000000000000000000002 /* RemioKit */,
+			);
+			productName = RemioCast;
+			productReference = A20000000000000000000004 /* RemioCast.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -105,6 +171,7 @@
 			projectRoot = "";
 			targets = (
 				A1000000000000000000000A /* Remio */,
+				A20000000000000000000008 /* RemioCast */,
 			);
 		};
 /* End PBXProject section */
@@ -128,7 +195,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A20000000000000000000007 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A2000000000000000000000D /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A20000000000000000000008 /* RemioCast */;
+			targetProxy = A2000000000000000000000C /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000011 /* Debug */ = {
@@ -146,7 +228,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.joodtools.remio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -169,7 +251,7 @@
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
 				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 0.2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.joodtools.remio;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_VERSION = 5.0;
@@ -208,6 +290,44 @@
 			};
 			name = Release;
 		};
+		A2000000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "RemioCast-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Remio - show on TV";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.joodtools.remio.cast;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		A2000000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "RemioCast-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Remio - show on TV";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				MARKETING_VERSION = 0.2.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.joodtools.remio.cast;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -229,6 +349,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A20000000000000000000009 /* Build configuration list for PBXNativeTarget "RemioCast" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A2000000000000000000000A /* Debug */,
+				A2000000000000000000000B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -240,6 +369,10 @@
 
 /* Begin XCSwiftPackageProductDependency section */
 		A10000000000000000000002 /* RemioKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RemioKit;
+		};
+		A20000000000000000000002 /* RemioKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RemioKit;
 		};

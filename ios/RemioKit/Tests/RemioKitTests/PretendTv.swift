@@ -11,6 +11,7 @@ final class PretendTv: TvLink, @unchecked Sendable {
     private let lock = NSLock()
     private var log: [String] = []
     var off: Set = ["com.example.off", "com.example.noicon"]
+    var added: [String: String] = [:]  // More apps, as [package: activity]
     var app = home, state = "", refusal = "", vlcReply = "Starting: Intent\nStatus: ok"
     var helperReplies: [String] = []
     var pushed: [String] = []
@@ -28,7 +29,7 @@ final class PretendTv: TvLink, @unchecked Sendable {
             log.append(command)
             if command.contains("JoodMedia") { return helperReplies.isEmpty ? "nothing" : helperReplies.removeFirst() }
             if command.contains("query-activities") {
-                return Self.icons.filter { !off.contains($0.key) || command.contains("--query-flags 512") }
+                return Self.icons.merging(added) { $1 }.filter { !off.contains($0.key) || command.contains("--query-flags 512") }
                     .map { "  \($0.key)/\($0.value)" }.sorted().joined(separator: "\n")
             }
             if command.contains("pm list packages -d") { return off.sorted().map { "package:" + $0 }.joined(separator: "\n") }

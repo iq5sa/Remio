@@ -56,6 +56,7 @@ _joodtv() {
       'send:copy a file to the TV'
       'shot:save a screenshot'
       'mirror:show and control the TV in a window'
+      'iphone:get the TV ready to show an iPhone screen'
       'find:look for TVs on this network'
       'connect:connect to a TV by IP address'
       'disconnect:disconnect the TV'

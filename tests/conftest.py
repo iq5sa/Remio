@@ -20,6 +20,7 @@ class PretendTv(core.Tv):
 
     def __init__(self, serial="192.168.1.50:5555", config=None):
         super().__init__(serial, config)
+        self.added = {}  # More apps, as {package: activity}
         self.off = {"com.example.off", "com.example.noicon"}
         self.app, self.state, self.awake, self.offline = HOME, "", True, False
         self.started, self.commands, self.unplayable, self.refusal = [], [], (), ""
@@ -41,7 +42,7 @@ class PretendTv(core.Tv):
             return self.report(self.state)
         self.commands.append(command)
         if "query-activities" in command:
-            return "\n".join(f"  {p}/{a}" for p, a in ICONS.items()
+            return "\n".join(f"  {p}/{a}" for p, a in (ICONS | self.added).items()
                              if p not in self.off or "--query-flags 512" in command)
         if "pm list packages -d" in command:
             return "\n".join(f"package:{p}" for p in sorted(self.off))

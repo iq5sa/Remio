@@ -127,6 +127,31 @@ def test_vlc_problems_are_explained(vlc, tmp_path):
     assert not core.LAST_LINK.exists()
 
 
+def test_mirroring_an_iphone(tv):
+    assert tv.open_receiver() == ""  # Without a receiver, the TV only shows where to get one.
+    assert "details?id=io.github.jqssun.airplay" in tv.commands[-1] and "-p com.android.vending" in tv.commands[-1]
+    tv.added = {core.AIRPLAY_RECEIVER: ".MainActivity"}
+    assert tv.open_receiver() == core.AIRPLAY_RECEIVER
+    tv.added["com.realtek.airplay2"] = ".Main"  # The TV's own one wins.
+    assert tv.open_receiver() == "com.realtek.airplay2"
+    assert tv.commands[-2:] == ["input keyevent 224", "am start -n com.realtek.airplay2/.Main 2>&1"]
+    del tv.added[core.AIRPLAY_RECEIVER]
+    tv.hide_app("com.realtek.airplay2")
+    with pytest.raises(core.TvError, match="AirPlay is hidden on this TV"):
+        tv.open_receiver()
+
+
+def test_iphone_command(tv, config, monkeypatch, capsys):
+    monkeypatch.setattr(core, "Config", lambda: config)
+    monkeypatch.setattr(core, "Tv", lambda serial, config: tv)
+    monkeypatch.setattr(core, "pick_device", lambda config: tv.serial)
+    assert core.main(["iphone"]) == 0
+    assert capsys.readouterr().out.startswith("No AirPlay app was found")
+    tv.added = {"com.realtek.airplay2": ".Main"}
+    assert core.main(["iphone"]) == 0
+    assert capsys.readouterr().out.startswith("Opened AirPlay on the TV. On the iPhone, open Control Center")
+
+
 def test_version(capsys):
     assert core.main(["--version"]) == 0
     assert capsys.readouterr().out == f"Jood TV Remote {core.VERSION}\n"

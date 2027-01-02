@@ -23,12 +23,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test the TV code
-        run: swift test --package-path ios/RemioKit
+        run: |
+          mkdir -p cast
+          REMIO_CAST_OUT="$PWD/cast" swift test --package-path ios/RemioKit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cast-sample  # What the TV would get while mirroring
+          path: cast
       - name: Build for iPhone
         run: |
           xcodebuild -project ios/Remio.xcodeproj -scheme Remio -configuration Release -sdk iphoneos \
             -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           test "$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' build/Build/Products/Release-iphoneos/Remio.app/Info.plist)" = 16.0
+          test -f build/Build/Products/Release-iphoneos/Remio.app/PlugIns/RemioCast.appex/Info.plist
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/Remio.app out/Payload/
           cd out && zip -qry Remio-unsigned.ipa Payload
@@ -36,6 +44,19 @@ jobs:
         with:
           name: Remio-unsigned-ipa
           path: out/Remio-unsigned.ipa
+
+  # Plays what the TV would get while mirroring.
+  cast:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cast-sample
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: ios/check-cast.sh iphone.ts
 
   # Opens every page on the last iOS the iPhone 8 and iPhone X can run, with a pretend TV.
   screens:
@@ -73,7 +94,7 @@ jobs:
           sleep 20  # The first start is slow.
           for look in light dark; do
             xcrun simctl ui "$id" appearance "$look"
-            for page in remote numbers touchpad player connect apps send scenes more; do
+            for page in remote numbers touchpad player connect mirror apps send scenes more; do
               SIMCTL_CHILD_REMIO_DEMO=$page xcrun simctl launch --terminate-running-process "$id" com.joodtools.remio
               sleep 7
               for try in 1 2 3; do

@@ -2,7 +2,7 @@
 import Foundation
 import RemioKit
 
-/// Start a debug build with REMIO_DEMO=remote, numbers, touchpad, player, connect, or a page, to see the screens without a TV.
+/// Start a debug build with REMIO_DEMO=remote, numbers, touchpad, player, connect, mirror, or a page, to see the screens without a TV.
 enum Demo {
     static let page = ProcessInfo.processInfo.environment["REMIO_DEMO"]
 }
@@ -37,7 +37,8 @@ struct DemoLink: TvLink {
         if command.contains("JoodMedia") { return "com.google.android.youtube.tv\t3\t754000\t2100000\t1\tQQ==" }
         if command.contains("query-activities") {
             return ["com.netflix.ninja", "org.videolan.vlc", "com.google.android.youtube.tv", "com.android.vending",
-                    "com.spotify.tv.android", "com.brouken.player"].map { "  \($0)/.Main" }.joined(separator: "\n")
+                    "com.spotify.tv.android", "com.brouken.player",
+                    "com.realtek.airplay2"].map { "  \($0)/.Main" }.joined(separator: "\n")
         }
         if command.contains("pm list packages -d") { return "package:com.spotify.tv.android" }
         if command.contains("@@model") {

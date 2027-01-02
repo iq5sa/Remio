@@ -162,6 +162,15 @@ def test_numbers_and_touchpad_take_the_place_of_the_ring(window):
     assert window.ring.isVisible() and not window.config.data["touchpad"]
 
 
+def test_mirroring_an_iphone(window):
+    window.go_to("device")
+    window.iphone_button.click()
+    assert window.until(lambda: window.iphone_hint.text() == core.IPHONE_STORE)
+    window.tv.added = {"com.realtek.airplay2": ".Main"}
+    window.iphone_button.click()
+    assert window.until(lambda: window.iphone_hint.text() == core.IPHONE_STEPS)
+
+
 def test_going_to_a_page_and_back(window):
     assert window.device_button.text() == "192.168.1.50:5555"
     menu = window.open_menu()

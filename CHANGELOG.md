@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- New: **Mirror an iPhone**, under TV details, gets the TV ready for the iPhone's Screen Mirroring. `joodtv iphone` does the same
+
+## iPhone app 0.2.0
+
+- New: a key on the remote that shows this iPhone's screen and sound on the TV, in VLC. Tap it, then **Start Broadcast**
+- New: **Mirror with AirPlay**, under More, gets the TV ready for the iPhone's Screen Mirroring and shows the steps
+
 ## iPhone app 0.1.0
 
 The first version of Remio for iPhone, for iOS 16 and newer. It has its own version number.

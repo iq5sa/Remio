@@ -66,6 +66,7 @@ struct RemoteView: View {
             }
             .accessibilityLabel("\(model.heading), \(subtitle)")
             .accessibilityHint("Choose a TV")
+            MirrorKey()
             TouchKey(name: "Power", area: Circle(), action: { model.togglePower() }) { isDown in
                 Image(systemName: "power").font(.system(size: 20, weight: .bold)).foregroundColor(.white)
                     .frame(width: 48, height: 48)

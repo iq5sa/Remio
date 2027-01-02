@@ -167,6 +167,32 @@ public struct Tv: Sendable {
         return output
     }
 
+    // MARK: Mirroring an iPhone
+
+    public enum Receiver: Equatable, Sendable {
+        case opened(String)  // The app that waits for the iPhone now
+        case inStore  // None on this TV, so the Play Store shows one to install.
+    }
+
+    /// Opens the TV's AirPlay app, so that the TV is listed under Screen Mirroring on the iPhone.
+    /// Nothing is installed unless someone chooses Install on the TV.
+    public func openReceiver() async throws -> Receiver {
+        let shown = try await apps()
+        let found = Catalog.receivers.first { shown[$0] != nil }
+        if found == nil {
+            let off = try await turnedOff()
+            if let hidden = Catalog.receivers.first(where: off.contains) { throw await missing(hidden) }
+        }
+        try await shell("input keyevent \(Key.wake.rawValue)")
+        if let found, let component = shown[found] {
+            try await start("am start -n \(component.shellQuoted)")
+            return .opened(found)
+        }
+        try await start("am start -a android.intent.action.VIEW -d "
+                        + "\("market://details?id=\(Catalog.airPlayReceiver)".shellQuoted) -p com.android.vending")
+        return .inStore
+    }
+
     // MARK: Links and typing
 
     /// YouTube links open in the YouTube app, everything else in the TV's default app.

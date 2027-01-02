@@ -41,6 +41,12 @@ KEEP_SHOWN = {"com.android.tv.settings", "com.android.settings", "com.android.ve
               "com.google.android.gms", "com.realtek.tv"}  # Hiding these can make the TV hard to use.
 PLAYER_STATES = {1: "STOPPED", 2: "PAUSED", 3: "PLAYING", 6: "BUFFERING", 7: "ERROR"}
 YOUTUBE = "com.google.android.youtube.tv"
+AIRPLAY_RECEIVER = "io.github.jqssun.airplay"  # For TVs without their own AirPlay. From the Play Store.
+RECEIVERS = ("com.realtek.airplay2", AIRPLAY_RECEIVER)  # They show an iPhone's screen. The TV's own one is first.
+IPHONE_STEPS = ("On the iPhone, open Control Center, tap Screen Mirroring and choose your TV. "
+                "If the TV shows a code, enter it on the iPhone.")
+IPHONE_STORE = ("No AirPlay app was found on this TV. If the TV has AirPlay in its settings, turn it on there. Otherwise, "
+                "choose Install on the TV to get the free AirPlay Receiver, then try again.")
 
 KEYS = {
     "up": 19, "down": 20, "left": 21, "right": 22, "ok": 23, "enter": 66,
@@ -70,6 +76,7 @@ APP_NAMES = {
     "com.google.android.apps.tv.launcherx": "Home screen",
     "com.realtek.tv": "Live TV",
     "com.realtek.airplay2": "AirPlay",
+    AIRPLAY_RECEIVER: "AirPlay Receiver",
     "com.tcl.browser": "Browser",
     "com.creative.fastscreen.tv": "Fast Screen",
     "com.apps.usbmediaplayer": "USB Media Player",
@@ -722,6 +729,25 @@ class Tv:
                          env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
 
+    def open_receiver(self):
+        """Open the TV's AirPlay app, so that iPhones list the TV under Screen Mirroring.
+
+        Returns the app, or "" when there is none and the Play Store shows one to install. Nothing is
+        installed unless someone chooses Install on the TV.
+        """
+        shown = self.apps()
+        found = next((package for package in RECEIVERS if package in shown), "")
+        hidden = "" if found else next((package for package in RECEIVERS if self.is_hidden(package)), "")
+        if hidden:
+            raise TvError(self._missing(hidden))
+        self.shell(f"input keyevent {KEYS['wake']}")
+        if found:
+            self._start(f"am start -n {shlex.quote(shown[found])}")
+        else:
+            self._start("am start -a android.intent.action.VIEW -d "
+                        + shlex.quote(f"market://details?id={AIRPLAY_RECEIVER}") + " -p com.android.vending")
+        return found
+
     # Power, sleep timer and scenes
     def cancel_timer(self):
         self.shell(f"F={TIMER_FILE}; if [ -f $F ]; then read P E < $F; "
@@ -825,6 +851,7 @@ Files and screen
   joodtv send <file>           Copy a file to the right folder on the TV
   joodtv shot [file.png]       Save a screenshot
   joodtv mirror                Show and control the TV in a window
+  joodtv iphone                Get the TV ready to show an iPhone's screen
 
 Connection
   joodtv find                  Look for TVs on this network
@@ -1088,7 +1115,7 @@ def main(argv):
                "launch": "app", "stop": "close", "youtube": "yt", "screenshot": "shot"}
     command = aliases.get(command, command)
     known = {"now", "key", "vol", "seek", "pause", "next", "previous", "on", "off", "sleep", "scene", "apps",
-             "app", "close", "hide", "show", "hidden", "yt", "open", "vlc", "just", "player", "share", "cast", "type", "send", "shot", "mirror", "free", "reboot"}
+             "app", "close", "hide", "show", "hidden", "yt", "open", "vlc", "just", "player", "share", "cast", "type", "send", "shot", "mirror", "iphone", "free", "reboot"}
     if command not in known:
         raise TvError(f"Unknown command: {command}\nRun 'joodtv help' for usage.")
 
@@ -1200,6 +1227,9 @@ def main(argv):
             print(f"Saved {path}")
         elif command == "mirror":
             tv.mirror()
+        elif command == "iphone":
+            package = tv.open_receiver()
+            print(f"Opened {config.app_name(package)} on the TV. {IPHONE_STEPS}" if package else IPHONE_STORE)
         elif command == "free":
             before, after = tv.free_memory()
             print(f"Free memory: {before} MB -> {after} MB")
