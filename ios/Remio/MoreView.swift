@@ -5,6 +5,7 @@ import SwiftUI
 struct MoreView: View {
     @EnvironmentObject private var model: AppModel
     @Binding var choosingTv: Bool
+    @Binding var mirroring: Bool
     @State private var rows: [(name: String, value: String)] = []
     @State private var picture: Picture?
     @State private var confirmsRestart = false
@@ -20,6 +21,7 @@ struct MoreView: View {
         ScrollView {
             VStack(spacing: 14) {
                 tvCard
+                mirrorCard
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) {
                     tile("mic.fill", "Assistant", .sky) { model.press(.assistant) }
                     tile("captions.bubble.fill", "Subtitles", .peach) { model.press(.subtitles) }
@@ -89,6 +91,23 @@ struct MoreView: View {
         }
         .buttonStyle(TileButtonStyle())
         .accessibilityHint("Choose a TV")
+    }
+
+    private var mirrorCard: some View {
+        Button { mirroring = true } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "rectangle.on.rectangle").font(.system(size: 20, weight: .semibold)).foregroundColor(.ink)
+                    .frame(width: 48, height: 48)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Mirror this iPhone").font(.headline).foregroundColor(.ink)
+                    Text("Show its screen on the TV").font(.subheadline).foregroundColor(.ink)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundColor(.ink)
+            }
+            .cardStyle(.mint)
+        }
+        .buttonStyle(TileButtonStyle())
     }
 
     private func tile(_ symbol: String, _ name: String, _ color: Color, action: @escaping () -> Void) -> some View {

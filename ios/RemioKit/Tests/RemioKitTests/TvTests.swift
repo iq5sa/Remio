@@ -113,6 +113,30 @@ final class TvTests: XCTestCase {
         XCTAssertTrue(pretend.commands.last!.contains("search_query=%D9%81%D9%8A%D9%84%D9%85+%26+a%2Bb"))
     }
 
+    func testMirroringAnIPhone() async throws {
+        // Without a receiver, the TV only shows where to get one.
+        let missing = try await tv.openReceiver()
+        XCTAssertEqual(missing, .inStore)
+        XCTAssertTrue(pretend.commands.last!.contains("details?id=io.github.jqssun.airplay"), pretend.commands.last!)
+        XCTAssertTrue(pretend.commands.last!.contains("-p com.android.vending"))
+        XCTAssertFalse(pretend.commands.contains { $0.contains("install") })
+
+        pretend.added = [Catalog.airPlayReceiver: ".MainActivity"]
+        let installed = try await tv.openReceiver()
+        XCTAssertEqual(installed, .opened(Catalog.airPlayReceiver))
+
+        // The TV's own one wins.
+        pretend.added["com.realtek.airplay2"] = "com.realtek.media.airplay2.MainActivity"
+        let own = try await tv.openReceiver()
+        XCTAssertEqual(own, .opened("com.realtek.airplay2"))
+        XCTAssertEqual(pretend.commands.suffix(2), [
+            "input keyevent 224", "am start -n com.realtek.airplay2/com.realtek.media.airplay2.MainActivity 2>&1 || true"])
+
+        pretend.added = ["com.realtek.airplay2": ".Main"]
+        pretend.off.insert("com.realtek.airplay2")
+        await expectError("AirPlay is hidden on this TV") { _ = try await self.tv.openReceiver() }
+    }
+
     func testTyping() async throws {
         try await tv.type("50%s it's", enter: true)
         XCTAssertEqual(pretend.commands, ["input text 50%", "input text 's it'\"'\"'s'", "input keyevent 66"])

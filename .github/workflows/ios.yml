@@ -73,7 +73,7 @@ jobs:
           sleep 20  # The first start is slow.
           for look in light dark; do
             xcrun simctl ui "$id" appearance "$look"
-            for page in remote numbers touchpad player connect apps send scenes more; do
+            for page in remote numbers touchpad player connect mirror apps send scenes more; do
               SIMCTL_CHILD_REMIO_DEMO=$page xcrun simctl launch --terminate-running-process "$id" com.joodtools.remio
               sleep 7
               for try in 1 2 3; do

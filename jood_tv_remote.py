@@ -739,7 +739,12 @@ class MainWindow(QMainWindow):
             Cell("settings", "TV settings", self.open_settings),
             Cell("refresh", "Refresh", self.load_info, "Read the details again"),
             Cell("restart", "Restart TV", self.reboot, "Restart the TV, after you confirm")], 3)
-        return scrolling(panel(grid), top=cells)
+        self.iphone_hint = QLabel(core.IPHONE_STEPS, objectName="muted")
+        self.iphone_hint.setWordWrap(True)
+        self.iphone_button = Button("Open AirPlay on the TV", self.mirror_iphone, "primary",
+                                    "Get the TV ready to show an iPhone's screen")
+        return scrolling(panel(section("Mirror an iPhone"), self.iphone_hint, row(None, self.iphone_button)),
+                         panel(grid), top=cells)
 
     # ----- Connection -----
     def auto_connect(self):
@@ -1076,6 +1081,12 @@ class MainWindow(QMainWindow):
 
     def mirror(self):
         self.act(lambda tv: tv.mirror(), "Opening the TV in a window…")
+
+    def mirror_iphone(self):
+        def opened(package):
+            self.iphone_hint.setText(core.IPHONE_STEPS if package else core.IPHONE_STORE)
+            self.say("The TV is ready for the iPhone" if package else "Look at the Play Store on the TV")
+        self.act(lambda tv: tv.open_receiver(), busy="Opening AirPlay on the TV…", done=opened)
 
     def open_settings(self):
         self.act(lambda tv: tv._start("am start -a android.settings.SETTINGS"), "Opened the TV's settings")

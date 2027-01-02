@@ -21,6 +21,7 @@ struct RootView: View {
     @State private var page = Page.remote
     @State private var choosingTv = false
     @State private var playerOpen = false
+    @State private var mirroring = false
     @State private var greeted = false
 
     var body: some View {
@@ -32,7 +33,7 @@ struct RootView: View {
                 NavigationStack { AppsView() }.toolbar(.hidden, for: .tabBar).tag(Page.apps)
                 NavigationStack { SendView() }.toolbar(.hidden, for: .tabBar).tag(Page.send)
                 NavigationStack { ScenesView() }.toolbar(.hidden, for: .tabBar).tag(Page.scenes)
-                NavigationStack { MoreView(choosingTv: $choosingTv) }.toolbar(.hidden, for: .tabBar).tag(Page.more)
+                NavigationStack { MoreView(choosingTv: $choosingTv, mirroring: $mirroring) }.toolbar(.hidden, for: .tabBar).tag(Page.more)
             }
             VStack {
                 Spacer()
@@ -43,6 +44,7 @@ struct RootView: View {
         .overlay(alignment: .top) { NoteView().padding(.top, 54) }
         .sheet(isPresented: $choosingTv) { ConnectView().preferredColorScheme(model.settings.look.scheme) }
         .sheet(isPresented: $playerOpen) { PlayerSheet().preferredColorScheme(model.settings.look.scheme) }
+        .sheet(isPresented: $mirroring) { MirrorView().preferredColorScheme(model.settings.look.scheme) }
         .onAppear {
             #if DEBUG
             if let demo = Demo.page { return show(demo: demo) }
@@ -60,6 +62,7 @@ struct RootView: View {
         model.settings.touchpad = demo == "touchpad"
         page = Page(rawValue: demo) ?? .remote
         choosingTv = demo == "connect"
+        mirroring = demo == "mirror"
         if demo == "player" {
             Task {
                 try? await Task.sleep(nanoseconds: 1_500_000_000)  // Once the pretend TV has answered

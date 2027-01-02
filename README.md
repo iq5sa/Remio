@@ -15,6 +15,7 @@ This project was first published as **Remio**.
 - **Share:** play videos from a folder on this computer in VLC or Just Player, with matching subtitles, without copying them
 - **Scenes:** do several things in one press, such as wake the TV, set the volume and open an app
 - **TV:** screenshots, screen mirroring and device information
+- **Mirror an iPhone:** get the TV ready to show an iPhone's screen, from the desktop, the command line or the iPhone app
 
 ## Requirements
 
@@ -79,9 +80,16 @@ source /path/to/Remio/completions/joodtv.zsh
 3. Run `joodtv` and choose the connection button at the top right, or run `joodtv connect 192.168.1.50`.
 4. Accept the request that appears on the TV.
 
+## Mirror an iPhone to the TV
+
+1. Get the TV ready. On the desktop, open **⋯ > TV details** and choose **Open AirPlay on the TV**, or run `joodtv iphone`. In the iPhone app, open **More > Mirror this iPhone**.
+2. On the iPhone, open Control Center, tap **Screen Mirroring** and choose your TV. If the TV shows a code, enter it.
+
+You start mirroring from Control Center because iOS doesn't let an app start it. Jood TV Remote only opens the TV's own AirPlay app, and so far it knows the one on Realtek TVs. If your TV has AirPlay in its settings, turn it on there instead. On a TV without AirPlay, it opens the free [AirPlay Receiver](https://github.com/jqssun/android-airplay-server) in the Play Store, and you choose whether to install it. Netflix and some other apps don't allow mirroring, so their videos stay black.
+
 ## iPhone app (early version)
 
-`ios/` holds a remote for iPhone, for iOS 16 and newer. It talks to the TV directly, so it needs no computer and no ADB. It has the remote, now playing, apps, typing, links, scenes, the sleep timer and TV details. Sharing a folder, sending files, subtitle files and mirroring are only in the desktop app.
+`ios/` holds a remote for iPhone, for iOS 16 and newer. It talks to the TV directly, so it needs no computer and no ADB. It has the remote, now playing, apps, typing, links, scenes, the sleep timer and TV details. It can also get the TV ready to show the iPhone's screen. Sharing a folder, sending files, subtitle files and showing the TV's screen are only in the desktop app.
 
 - The TV must accept debugging on port 5555. Wireless debugging with a pairing code doesn't work yet.
 - The first time, choose **Allow** on the TV. iOS also asks for access to your local network.
@@ -102,6 +110,7 @@ source /path/to/Remio/completions/joodtv.zsh
 | `joodtv player just` | Play shared files with Just Player (`vlc` to go back) |
 | `joodtv cast <file>` | Play a file from this computer |
 | `joodtv share <folder>` | Share a folder and choose what to play |
+| `joodtv iphone` | Get the TV ready to show an iPhone's screen |
 | `joodtv sleep 45` | Turn the TV off in 45 minutes |
 | `joodtv help` | Show all commands |
 
