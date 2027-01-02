@@ -23,12 +23,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Test the TV code
-        run: swift test --package-path ios/RemioKit
+        run: |
+          mkdir -p cast
+          REMIO_CAST_OUT="$PWD/cast" swift test --package-path ios/RemioKit
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cast-sample  # What the TV would get while mirroring
+          path: cast
       - name: Build for iPhone
         run: |
           xcodebuild -project ios/Remio.xcodeproj -scheme Remio -configuration Release -sdk iphoneos \
             -destination generic/platform=iOS -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
           test "$(/usr/libexec/PlistBuddy -c 'Print MinimumOSVersion' build/Build/Products/Release-iphoneos/Remio.app/Info.plist)" = 16.0
+          test -f build/Build/Products/Release-iphoneos/Remio.app/PlugIns/RemioCast.appex/Info.plist
           mkdir -p out/Payload
           cp -R build/Build/Products/Release-iphoneos/Remio.app out/Payload/
           cd out && zip -qry Remio-unsigned.ipa Payload

@@ -99,8 +99,8 @@ struct MoreView: View {
                 Image(systemName: "rectangle.on.rectangle").font(.system(size: 20, weight: .semibold)).foregroundColor(.ink)
                     .frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Mirror this iPhone").font(.headline).foregroundColor(.ink)
-                    Text("Show its screen on the TV").font(.subheadline).foregroundColor(.ink)
+                    Text("Mirror with AirPlay").font(.headline).foregroundColor(.ink)
+                    Text("Less delay, but more steps").font(.subheadline).foregroundColor(.ink)
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundColor(.ink)

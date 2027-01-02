@@ -33,7 +33,7 @@ struct MirrorView: View {
                 .padding(16)
             }
             .background(Color.ground.ignoresSafeArea())
-            .navigationTitle("Mirror this iPhone")
+            .navigationTitle("Mirror with AirPlay")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
             .overlay(alignment: .bottom) { NoteView().padding(.bottom, 24) }

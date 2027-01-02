@@ -42,6 +42,8 @@ final class AppModel: ObservableObject {
     private var seekHold = Date.distantPast
     private var seekPush: Task<Void, Never>?
     private var noteTimer: Task<Void, Never>?
+    private var castWait: Task<Void, Never>?
+    private var castSecret = ""  // The broadcast that the TV was last told about
     private let keys: AsyncStream<(Key, Int)>.Continuation
 
     private static let helper: MediaHelper? = {
@@ -305,6 +307,46 @@ final class AppModel: ObservableObject {
                 say(error.localizedDescription, isError: true)
             }
             pollSoon()
+        }
+    }
+
+    // MARK: Showing this iPhone's screen
+
+    /// Why the TV can't show the screen now, or nil.
+    var mirrorProblem: String? {
+        if !isOnline { return "No TV is connected yet." }
+        // While the list is still empty, the TV gives the answer itself.
+        if !apps.isEmpty, apps[Catalog.vlc] == nil {
+            return hiddenApps[Catalog.vlc] == nil ? "Mirroring needs VLC on the TV. Install it from the TV's Play Store, then try again."
+                : "VLC is hidden on this TV. Show it first, in Apps."
+        }
+        return nil
+    }
+
+    /// The user opened iOS's broadcast question. Once the broadcast runs, the TV opens it.
+    func awaitBroadcast() {
+        castWait?.cancel()
+        castWait = Task { [weak self] in
+            for _ in 0..<120 {
+                try? await Task.sleep(nanoseconds: 500_000_000)
+                if Task.isCancelled { return }
+                guard let secret = await Cast.secret() else { continue }
+                // The same one means that the question was about stopping it.
+                if secret == self?.castSecret { continue }
+                self?.showBroadcast(secret)
+                return
+            }
+        }
+    }
+
+    private func showBroadcast(_ secret: String) {
+        guard let address = LocalNetwork.wifiAddress() else {
+            return say("Connect this iPhone to the same Wi-Fi as the TV first.", isError: true)
+        }
+        act("The TV shows this iPhone", busy: "Opening it on the TV…") { [weak self] tv in
+            try await tv.key(.wake)
+            try await tv.play(link: Cast.link(secret: secret, host: address), with: .vlc)
+            self?.castSecret = secret
         }
     }
 

@@ -82,19 +82,29 @@ source /path/to/Remio/completions/joodtv.zsh
 
 ## Mirror an iPhone to the TV
 
-1. Get the TV ready. On the desktop, open **⋯ > TV details** and choose **Open AirPlay on the TV**, or run `joodtv iphone`. In the iPhone app, open **More > Mirror this iPhone**.
+**From the iPhone app, in two taps:** tap the mirror key next to the power key, then **Start Broadcast**. After three seconds, the TV shows the iPhone's screen and plays its sound. Tap the key again to stop.
+
+- The TV needs VLC. The picture is a little behind the phone, so this suits videos and photos more than games.
+- It also stops by itself when the TV hasn't shown it for 45 seconds.
+- Everything on the screen is sent, including notifications. It goes straight to the TV over your Wi-Fi, without encryption. Its address is a long secret that changes every time, but use this only on a network you trust.
+
+**With AirPlay, for less delay or without the iPhone app:**
+
+1. Get the TV ready. On the desktop, open **⋯ > TV details** and choose **Open AirPlay on the TV**, or run `joodtv iphone`. In the iPhone app, open **More > Mirror with AirPlay**.
 2. On the iPhone, open Control Center, tap **Screen Mirroring** and choose your TV. If the TV shows a code, enter it.
 
-You start mirroring from Control Center because iOS doesn't let an app start it. Jood TV Remote only opens the TV's own AirPlay app, and so far it knows the one on Realtek TVs. If your TV has AirPlay in its settings, turn it on there instead. On a TV without AirPlay, it opens the free [AirPlay Receiver](https://github.com/jqssun/android-airplay-server) in the Play Store, and you choose whether to install it. Netflix and some other apps don't allow mirroring, so their videos stay black.
+iOS doesn't let an app do the second step. Jood TV Remote only opens the TV's own AirPlay app, and so far it knows the one on Realtek TVs. If your TV has AirPlay in its settings, turn it on there instead. On a TV without AirPlay, it opens the free [AirPlay Receiver](https://github.com/jqssun/android-airplay-server) in the Play Store, and you choose whether to install it.
+
+Netflix and some other apps don't allow mirroring, so their videos stay black either way.
 
 ## iPhone app (early version)
 
-`ios/` holds a remote for iPhone, for iOS 16 and newer. It talks to the TV directly, so it needs no computer and no ADB. It has the remote, now playing, apps, typing, links, scenes, the sleep timer and TV details. It can also get the TV ready to show the iPhone's screen. Sharing a folder, sending files, subtitle files and showing the TV's screen are only in the desktop app.
+`ios/` holds a remote for iPhone, for iOS 16 and newer. It talks to the TV directly, so it needs no computer and no ADB. It has the remote, now playing, apps, typing, links, scenes, the sleep timer and TV details. It can also show the iPhone's screen on the TV. Sharing a folder, sending files, subtitle files and showing the TV's screen are only in the desktop app.
 
 - The TV must accept debugging on port 5555. Wireless debugging with a pairing code doesn't work yet.
 - The first time, choose **Allow** on the TV. iOS also asks for access to your local network.
 - To build it, open `ios/Remio.xcodeproj` in Xcode 16 or newer. To run it from Xcode on an iPhone with iOS 16, use Xcode 26, because Xcode 27 needs iOS 17 or newer on the phone.
-- Every change in `ios/` also builds `Remio-unsigned.ipa` on GitHub, under **Actions > iPhone app**. It has to be signed with your own Apple account before it can be installed.
+- Every change in `ios/` also builds `Remio-unsigned.ipa` on GitHub, under **Actions > iPhone app**. It has to be signed with your own Apple account before it can be installed. Keep its app extension if the installer asks, because mirroring needs it.
 
 ## Commands
 
@@ -134,6 +144,7 @@ You start mirroring from Control Center because iOS doesn't let an app start it.
 | `bin/`, `completions/` | The commands and their Tab completion |
 | `ios/RemioKit/` | What the iPhone app uses to talk to the TV. Test it with `swift test --package-path ios/RemioKit` |
 | `ios/Remio/` | The iPhone app's screens (SwiftUI) |
+| `ios/RemioCast/` | The iPhone app's screen broadcast, which iOS runs on its own |
 | `packaging/` | Builds the downloads for macOS and Linux |
 | `tests/` | Tests that use a pretend TV and never touch a real one |
 
